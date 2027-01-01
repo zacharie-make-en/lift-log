@@ -3,6 +3,7 @@ import './App.css'
 import ExerciseForm from './ExerciseForm'
 import MuscleMap from './MuscleMap'
 import Settings from './Settings'
+import Templates from './Templates'
 import { supabase } from './supabaseClient'
 import Backup from './Backup'
 import type { Exercise } from './exercises'
@@ -208,6 +209,12 @@ export default function App() {
           <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </label>
       </p>
+
+      <Templates
+        exercises={exercises} sets={sets} daySets={daySets} unit={unit} busy={busy}
+        onLog={(exerciseId, count, reps, weight) =>
+          change(() => db.addSets(Array.from({ length: count }, () => ({ date, exerciseId, reps, weight }))))}
+      />
 
       <form onSubmit={addSet}>
         <label>
