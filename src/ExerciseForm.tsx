@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { MUSCLES } from './exercises'
-import type { Exercise, Muscle } from './exercises'
+import { EQUIPMENT, MUSCLES } from './exercises'
+import type { Equipment, Exercise, Muscle } from './exercises'
 
 type Role = 'primary' | 'secondary'
 
@@ -11,8 +11,9 @@ type Props = {
 }
 
 export default function ExerciseForm({ editing, onSave, onCancel }: Props) {
-  // When editing, start with the exercise's current name and muscles
+  // When editing, start with the exercise's current details
   const [name, setName] = useState(editing?.name ?? '')
+  const [equipment, setEquipment] = useState<Equipment>(editing?.equipment ?? 'None')
   const [roles, setRoles] = useState<Partial<Record<Muscle, Role>>>(() =>
     Object.fromEntries([
       ...(editing?.primary ?? []).map((m) => [m, 'primary']),
@@ -32,8 +33,9 @@ export default function ExerciseForm({ editing, onSave, onCancel }: Props) {
       alert('Add a name and at least one primary muscle.')
       return
     }
-    if (onSave({ name: name.trim(), primary, secondary })) {
+    if (onSave({ name: name.trim(), equipment, primary, secondary })) {
       setName('')
+      setEquipment('None')
       setRoles({})
     }
   }
@@ -41,7 +43,18 @@ export default function ExerciseForm({ editing, onSave, onCancel }: Props) {
   return (
     <section className="card">
       <h2>{editing ? 'Edit exercise' : 'New exercise'}</h2>
-      <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+      <div className="row">
+        <label>
+          Name
+          <input value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label>
+          Equipment
+          <select value={equipment} onChange={(e) => setEquipment(e.target.value as Equipment)}>
+            {EQUIPMENT.map((q) => <option key={q}>{q}</option>)}
+          </select>
+        </label>
+      </div>
       <p className="muted">Click a muscle once for primary, twice for secondary.</p>
       <div className="row">
         {MUSCLES.map((m) => (

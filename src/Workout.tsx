@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import ExercisePicker from './ExercisePicker'
 import MoveButtons from './MoveButtons'
+import { label } from './exercises'
 import { move } from './move'
 import type { SavedExercise, WorkoutSet } from './db'
 
@@ -45,7 +47,8 @@ export default function Workout({ date, exercises, daySets, lastSet, unit, busy,
       {ids.length === 0 && <p className="card muted">Nothing here yet. Add an exercise below, or use a template.</p>}
       {ids.map((id, g) => {
         const rows = groups[g]
-        const name = exercises.find((e) => e.id === id)?.name ?? 'exercise'
+        const exercise = exercises.find((e) => e.id === id)
+        const name = exercise ? label(exercise) : 'exercise'
         const previous = rows[rows.length - 1]
         return (
           <section key={id} className="card">
@@ -75,14 +78,7 @@ export default function Workout({ date, exercises, daySets, lastSet, unit, busy,
           </section>
         )
       })}
-      <p>
-        <select value="" disabled={busy} onChange={(e) => addExercise(e.target.value)}>
-          <option value="" disabled>+ Add exercise...</option>
-          {exercises.filter((e) => !ids.includes(e.id)).map((e) => (
-            <option key={e.id} value={e.id}>{e.name}</option>
-          ))}
-        </select>
-      </p>
+      <ExercisePicker exercises={exercises.filter((e) => !ids.includes(e.id))} busy={busy} onPick={addExercise} />
     </div>
   )
 }

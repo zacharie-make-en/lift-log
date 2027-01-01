@@ -32,20 +32,24 @@ Stack: React 19, Vite, TypeScript, Supabase (auth, and Postgres with Row Level S
 | `TemplateEditor.tsx` | Edit a template's name, exercises, sets, reps and order |
 | `MoveButtons.tsx`, `move.ts` | The ↑/↓ buttons, and the helper that swaps two list items |
 | `MuscleMap.tsx` | Front and back SVG body, shaded by sets worked |
-| `ExerciseForm.tsx` | Add or edit a custom exercise and its muscles |
+| `ExerciseForm.tsx` | Add or edit a custom exercise, its equipment and muscles |
+| `ExercisePicker.tsx` | "+ Add exercise": a searchable list, used by Workout and the template editor |
+| `ExerciseSearch.tsx` | The search box and equipment filter, used by the picker and the Exercises page |
 | `Settings.tsx` | Account, password, system/light/dark theme, kg/lb |
 | `index.css` | The colour variables for both themes |
 | `App.css` | All other styles: header, cards, buttons, inputs, tables |
 | `Backup.tsx` | Export and import JSON (shown on the Settings page) |
 | `db.ts` | Queries for sets and exercises; converts database rows to app types |
-| `exercises.ts` | The `MUSCLES` list and the `Muscle` and `Exercise` types |
+| `exercises.ts` | The `MUSCLES` and `EQUIPMENT` lists, the exercise types, and the `label` and `matches` helpers |
 | `supabaseClient.ts` | The Supabase client |
 
 `README.md` is still the Vite template's.
 
 ## Database
 
-There is no SQL or migration in the repo. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
+**Pending:** `sql/add-equipment.sql` was written on 2027-01-01 and the code needs it, but the user hasn't confirmed running it. It adds `exercises.equipment` (`text`, not null, default `'None'`, limited to the `EQUIPMENT` values), replaces the unique constraint with `unique nulls not distinct (user_id, name, equipment)`, and brings the built-ins to 227. The tables below describe the structure before it.
+
+`sql/` holds only that script, not the full structure. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
 
 Every column is `not null` except `exercises.user_id`.
 
@@ -115,10 +119,11 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Dates** are `YYYY-MM-DD` text in the user's local time and are compared as text. Avoid `toISOString()` for "today", since it gives the UTC date. The chosen day is kept in `sessionStorage` so it survives a refresh, but only when it isn't today; a new tab starts on today.
 - **Set order** within a day comes from `position`; `created_at` only records when a set was logged (and breaks ties), so never change it to reorder. `getSets` sorts by date then position, and `daySets` and `lastSet` rely on that. New sets go after the day's highest position. The ↑/↓ buttons on the Workout page call `reorderSets`, which renumbers the day from 1. Positions can have gaps, and an imported day may not start at 1. An exercise's place in the day is that of its first set. `getSets` reads in pages because Supabase limits rows per request.
 - **Adding an exercise** to a workout creates one unticked set using the last completed set's reps and weight, or 8 reps at 20 kg / 45 lb. "+ Add set" copies the set above it.
+- **Equipment:** each name and equipment pair is its own exercise, with its own history. Always show an exercise with `label()`, such as "Bench press (Barbell)"; equipment `None` shows just the name. Changing `EQUIPMENT` also needs SQL, as the database checks the values.
 - **Exercises are referenced by ID**, so renaming is safe. One with logged sets, ticked or not, can't be deleted.
 - **Templates** store exercises, sets and reps, never weights. Saving writes one item per set, in order, and editing does the same with each exercise's sets kept together; loading still honours `sets` > 1 from older templates. Loading adds unticked sets, with weights from the last completed set (same reps preferred, otherwise any, otherwise 0), and skips exercises that no longer exist.
 - **Muscle map:** each set gives 1 to primary muscles and 0.5 to secondary ones, over the selected day or the 7 days ending on it. Full colour is reached at 6 (day) or 14 (week).
-- **Backups** contain sets and custom exercises, matched by exercise name because IDs can differ. Templates and the unit are not included. Import replaces existing data, adding the new data before deleting the old, so a failure partway can leave duplicates but shouldn't lose sets. Backups without `done` import as ticked. Sets are listed in order, with `createdAt`; older backups without it get the import time.
+- **Backups** contain sets and custom exercises, matched by exercise name, equipment and whether it's built-in, because IDs can differ. In older backups without equipment, a name means the custom exercise in that backup, otherwise the built-in (`Barbell` first, then `None`). Templates and the unit are not included. Import replaces existing data, adding the new data before deleting the old, so a failure partway can leave duplicates but shouldn't lose sets. Backups without `done` import as ticked. Sets are listed in order, with `createdAt`; older backups without it get the import time.
 
 ## Ideas for later
 

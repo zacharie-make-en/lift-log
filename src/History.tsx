@@ -1,3 +1,4 @@
+import { label } from './exercises'
 import type { SavedExercise, WorkoutSet } from './db'
 
 type Unit = 'kg' | 'lb'
@@ -46,12 +47,15 @@ export default function History({ completed, exercises, unit, onOpen }: Props) {
             <button aria-label={`Open ${readable(date)}`} onClick={() => onOpen(date)}>Open</button>
           </h2>
           <ul className="list">
-            {groupBy(sets, (s) => s.exerciseId).map(([id, rows]) => (
-              <li key={id}>
-                <span>{exercises.find((e) => e.id === id)?.name}</span>
-                <span className="muted detail">{describe(rows, unit)}</span>
-              </li>
-            ))}
+            {groupBy(sets, (s) => s.exerciseId).map(([id, rows]) => {
+              const exercise = exercises.find((e) => e.id === id)
+              return (
+                <li key={id}>
+                  <span>{exercise && label(exercise)}</span>
+                  <span className="muted detail">{describe(rows, unit)}</span>
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}

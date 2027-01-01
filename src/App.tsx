@@ -8,6 +8,7 @@ import Templates from './Templates'
 import Workout from './Workout'
 import { supabase } from './supabaseClient'
 import Backup from './Backup'
+import { label } from './exercises'
 import type { Exercise } from './exercises'
 import * as db from './db'
 import type { SavedExercise, WorkoutSet } from './db'
@@ -132,9 +133,10 @@ export default function App() {
 
   function saveExercise(saved: Exercise) {
     const taken = exercises.some(
-      (e) => e.id !== editing && e.name.toLowerCase() === saved.name.toLowerCase())
+      (e) => e.id !== editing && e.equipment === saved.equipment
+        && e.name.toLowerCase() === saved.name.toLowerCase())
     if (taken) {
-      alert('That exercise already exists.')
+      alert(`${label(saved)} already exists.`)
       return false
     }
     const id = editing
@@ -147,10 +149,10 @@ export default function App() {
     return true
   }
 
-  const nameOf = (id: string) => exercises.find((e) => e.id === id)?.name ?? ''
-
   function deleteExercise(id: string) {
-    const name = nameOf(id)
+    const exercise = exercises.find((e) => e.id === id)
+    if (!exercise) return
+    const name = label(exercise)
     const count = sets.filter((s) => s.exerciseId === id).length
     if (count > 0) {
       alert(`You can't delete ${name} because you've logged ${count} set(s) with it.`)

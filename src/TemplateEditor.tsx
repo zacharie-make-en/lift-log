@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import ExercisePicker from './ExercisePicker'
 import MoveButtons from './MoveButtons'
+import { label } from './exercises'
 import { move } from './move'
 import type { SavedExercise } from './db'
 import type { Item, Template } from './Templates'
@@ -57,7 +59,8 @@ export default function TemplateEditor({ template, exercises, onSave, onCancel }
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {groups.map((group, g) => {
-        const title = exercises.find((e) => e.id === group.exerciseId)?.name ?? 'Deleted exercise'
+        const exercise = exercises.find((e) => e.id === group.exerciseId)
+        const title = exercise ? label(exercise) : 'Deleted exercise'
         return (
           <div key={group.exerciseId}>
             <h3>
@@ -90,15 +93,8 @@ export default function TemplateEditor({ template, exercises, onSave, onCancel }
           </div>
         )
       })}
-      <p>
-        <select value="" aria-label="Add exercise to template"
-          onChange={(e) => setGroups([...groups, { exerciseId: e.target.value, reps: ['8'] }])}>
-          <option value="" disabled>+ Add exercise...</option>
-          {exercises.filter((e) => !groups.some((g) => g.exerciseId === e.id)).map((e) => (
-            <option key={e.id} value={e.id}>{e.name}</option>
-          ))}
-        </select>
-      </p>
+      <ExercisePicker exercises={exercises.filter((e) => !groups.some((g) => g.exerciseId === e.id))} busy={saving}
+        onPick={(exerciseId) => setGroups([...groups, { exerciseId, reps: ['8'] }])} />
       <div className="row">
         <button type="button" className="primary" disabled={saving} onClick={save}>Save changes</button>
         <button type="button" disabled={saving} onClick={onCancel}>Cancel</button>

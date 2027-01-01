@@ -58,16 +58,16 @@ export async function deleteSets(ids: string[]) {
 }
 
 export async function getExercises(): Promise<SavedExercise[]> {
-  const { data, error } = await supabase.from('exercises').select('*').order('name')
+  const { data, error } = await supabase.from('exercises').select('*').order('name').order('equipment')
   check(error)
-  return (data ?? []).map((r) => ({ id: r.id, isDefault: r.user_id === null, name: r.name, primary: r.primary_muscles, secondary: r.secondary_muscles }))
+  return (data ?? []).map((r) => ({ id: r.id, isDefault: r.user_id === null, name: r.name, equipment: r.equipment, primary: r.primary_muscles, secondary: r.secondary_muscles }))
 }
 
-const toRow = (e: Exercise) => ({ name: e.name, primary_muscles: e.primary, secondary_muscles: e.secondary })
+const toRow = (e: Exercise) => ({ name: e.name, equipment: e.equipment, primary_muscles: e.primary, secondary_muscles: e.secondary })
 
 export async function saveExercises(list: Exercise[]) {
   if (list.length === 0) return
-  check((await supabase.from('exercises').upsert(list.map(toRow), { onConflict: 'user_id,name' })).error)
+  check((await supabase.from('exercises').upsert(list.map(toRow), { onConflict: 'user_id,name,equipment' })).error)
 }
 
 export async function updateExercise(id: string, e: Exercise) {
