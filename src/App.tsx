@@ -36,7 +36,7 @@ function groupSets(list: WorkoutSet[]) {
 
 export default function App() {
   const [sets, setSets] = useState<WorkoutSet[]>([])
-  const [date, setDate] = useState(() => toDay(new Date()))
+  const [date, setDate] = useState(() => sessionStorage.getItem('date') ?? toDay(new Date()))
   const [exercises, setExercises] = useState<SavedExercise[]>([])
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -48,6 +48,13 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('unit', unit)
   }, [unit])
+
+  // Keep the chosen day when you refresh. Today isn't stored, so a tab left
+  // open overnight moves on to the new day.
+  useEffect(() => {
+    if (date === toDay(new Date())) sessionStorage.removeItem('date')
+    else sessionStorage.setItem('date', date)
+  }, [date])
 
   // The part of the address after # says which page to show
   const [hash, setHash] = useState(window.location.hash)
@@ -186,6 +193,7 @@ export default function App() {
             <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
           </label>
         </p>
+        <p><button onClick={() => setDate(toDay(new Date()))}>Go to today</button></p>
         <Templates
           exercises={exercises} daySets={daySets} lastSet={lastSet} busy={busy}
           onLoad={(rows) => change(() => db.addSets(rows.map((r) => ({ ...r, date, done: false })), nextPosition))}

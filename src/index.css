@@ -1,1 +1,21 @@
-body { font-family: system-ui, sans-serif; }
+/* Every colour in the app. color-scheme also themes the browser's own inputs, buttons and scrollbars. */
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --text: #111111;
+  --border: #d9dce1;
+  --accent: #c2185b; /* filled buttons, with white text on top */
+  --highlight: #c2185b; /* accent-coloured text, outlines and worked muscles */
+  --done-row: #c2185b1f;
+  --figure: #d5dae1;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #16181d;
+  --text: #e6e8ec;
+  --border: #363b45;
+  --highlight: #f2699b;
+  --done-row: #f2699b26;
+  --figure: #3a404b;
+}
+body { font-family: system-ui, sans-serif; background: var(--background); color: var(--text); }

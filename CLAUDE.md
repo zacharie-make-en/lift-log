@@ -31,7 +31,9 @@ Stack: React 19, Vite, TypeScript, Supabase (auth, and Postgres with Row Level S
 | `MoveButtons.tsx`, `move.ts` | The ↑/↓ buttons, and the helper that swaps two list items |
 | `MuscleMap.tsx` | Front and back SVG body, shaded by sets worked |
 | `ExerciseForm.tsx` | Add or edit a custom exercise and its muscles |
-| `Settings.tsx` | Account, password, kg/lb |
+| `Settings.tsx` | Account, password, light/dark theme, kg/lb |
+| `index.css` | The colour variables for both themes |
+| `App.css` | All other styles |
 | `Backup.tsx` | Export and import JSON (shown on the Settings page) |
 | `db.ts` | Queries for sets and exercises; converts database rows to app types |
 | `exercises.ts` | The `MUSCLES` list and the `Muscle` and `Exercise` types |
@@ -105,7 +107,8 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Saving:** most changes go through `change()` in `App.tsx`, which sets `busy`, runs the action, then reloads all sets and exercises. Ticking or editing a set uses `updateSet()` instead, which updates the screen first and reloads only if saving fails. Templates load and save on their own, straight from `Templates.tsx`.
 - **Only ticked sets (`done`) count** for History, the muscle map and "last time" values. In `App.tsx`, use `completed` for these, not `sets`. Backups include unticked sets too.
 - **Weights are always stored in kg.** They are converted and rounded to 0.1 for display only. A set's weight is converted back only if the user changed it, so rounding never alters saved values. The unit is saved in Supabase user metadata, with a copy in `localStorage`.
-- **Dates** are `YYYY-MM-DD` text in the user's local time and are compared as text. Avoid `toISOString()` for "today", since it gives the UTC date.
+- **Theme:** `data-theme` on `<html>`, saved in `localStorage` only (per browser, default light) and set by a script in `index.html` before the page draws. Use the variables in `index.css` for every colour, never a fixed one, and check both themes.
+- **Dates** are `YYYY-MM-DD` text in the user's local time and are compared as text. Avoid `toISOString()` for "today", since it gives the UTC date. The chosen day is kept in `sessionStorage` so it survives a refresh, but only when it isn't today; a new tab starts on today.
 - **Set order** within a day comes from `position`; `created_at` only records when a set was logged (and breaks ties), so never change it to reorder. `getSets` sorts by date then position, and `daySets` and `lastSet` rely on that. New sets go after the day's highest position. The ↑/↓ buttons on the Workout page call `reorderSets`, which renumbers the day from 1. Positions can have gaps, and an imported day may not start at 1. An exercise's place in the day is that of its first set. `getSets` reads in pages because Supabase limits rows per request.
 - **Adding an exercise** to a workout creates one unticked set using the last completed set's reps and weight, or 8 reps at 20 kg / 45 lb. "+ Add set" copies the set above it.
 - **Exercises are referenced by ID**, so renaming is safe. One with logged sets, ticked or not, can't be deleted.

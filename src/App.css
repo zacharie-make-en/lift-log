@@ -6,20 +6,20 @@ input[type='number'] { width: 90px; }
 li { margin: 8px 0; }
 li button { margin-left: 12px; }
 section button { margin: 0 6px 6px 0; }
-button.primary { background: #c2185b; color: white; }
-button.secondary { outline: 2px solid #c2185b; }
+button.primary { background: var(--accent); color: white; }
+button.secondary { outline: 2px solid var(--highlight); }
 .figures { display: flex; gap: 24px; }
 .figures svg { width: 50%; max-height: 460px; }
-.body, .muscle { fill: #d5dae1; }
-.muscle { stroke: white; stroke-width: 2; }
-.muscle.hit { fill: #c2185b; }
-nav { display: flex; gap: 20px; border-bottom: 1px solid #8884; padding-bottom: 12px; }
+.body, .muscle { fill: var(--figure); }
+.muscle { stroke: var(--background); stroke-width: 2; }
+.muscle.hit { fill: var(--highlight); }
+nav { display: flex; gap: 20px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
 nav a { color: inherit; text-decoration: none; }
-nav a.active { color: #c2185b; font-weight: 600; }
+nav a.active { color: var(--highlight); font-weight: 600; }
 table { border-collapse: collapse; margin-bottom: 8px; }
 th, td { padding: 4px 10px; text-align: left; }
 .move { white-space: nowrap; }
 .move button { margin: 0 4px 0 0; padding: 2px 8px; font-size: 16px; }
-.editor { border: 1px solid #8884; border-radius: 8px; padding: 0 20px; margin: 16px 0; }
+.editor { border: 1px solid var(--border); border-radius: 8px; padding: 0 20px; margin: 16px 0; }
 h3 button { padding: 2px 8px; font-size: 16px; }
-tr.done { background: #c2185b1f; }
+tr.done { background: var(--done-row); }
