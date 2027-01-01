@@ -99,14 +99,39 @@ export default function App() {
   const daySets = sets.filter((s) => s.date === date)
   const dates = [...new Set(sets.map((s) => s.date))].sort().reverse()
 
-  function addExercise(newExercise: Exercise) {
-    if (exercises.some((e) => e.name.toLowerCase() === newExercise.name.toLowerCase())) {
+  // The name of the custom exercise being edited, or null when adding a new one
+  const [editing, setEditing] = useState<string | null>(null)
+
+  function saveExercise(saved: Exercise) {
+    const taken = exercises.some(
+      (e) => e.name !== editing && e.name.toLowerCase() === saved.name.toLowerCase())
+    if (taken) {
       alert('That exercise already exists.')
       return false
     }
-    setCustom([...custom, newExercise])
-    setExercise(newExercise.name)
+    if (editing) {
+      setCustom(custom.map((e) => (e.name === editing ? saved : e)))
+      // Keep logged sets connected if the name changed
+      setSets(sets.map((s) => (s.exercise === editing ? { ...s, exercise: saved.name } : s)))
+      if (exercise === editing) setExercise(saved.name)
+      setEditing(null)
+    } else {
+      setCustom([...custom, saved])
+      setExercise(saved.name)
+    }
     return true
+  }
+
+  function deleteExercise(name: string) {
+    const count = sets.filter((s) => s.exercise === name).length
+    if (count > 0) {
+      alert(`You can't delete ${name} because you've logged ${count} set(s) with it.`)
+      return
+    }
+    if (!window.confirm(`Delete ${name}?`)) return
+    setCustom(custom.filter((e) => e.name !== name))
+    if (exercise === name) setExercise(DEFAULT_EXERCISES[0].name)
+    if (editing === name) setEditing(null)
   }
 
   return (
@@ -173,7 +198,26 @@ export default function App() {
         </ul>
       </div>
 
-      <ExerciseForm onSave={addExercise} />
+      <div>
+        <h2>Your exercises</h2>
+        {custom.length === 0 && <p>Exercises you add will show here.</p>}
+        <ul>
+          {custom.map((e) => (
+            <li key={e.name}>
+              {e.name}
+              <button onClick={() => setEditing(e.name)}>Edit</button>
+              <button onClick={() => deleteExercise(e.name)}>Delete</button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <ExerciseForm
+        key={editing ?? 'new'}
+        editing={custom.find((e) => e.name === editing)}
+        onSave={saveExercise}
+        onCancel={() => setEditing(null)}
+      />
 
       <Backup />
     </main>

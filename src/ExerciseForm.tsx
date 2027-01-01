@@ -4,9 +4,20 @@ import type { Exercise, Muscle } from './exercises'
 
 type Role = 'primary' | 'secondary'
 
-export default function ExerciseForm({ onSave }: { onSave: (exercise: Exercise) => boolean }) {
-  const [name, setName] = useState('')
-  const [roles, setRoles] = useState<Partial<Record<Muscle, Role>>>({})
+type Props = {
+  editing?: Exercise
+  onSave: (exercise: Exercise) => boolean
+  onCancel: () => void
+}
+
+export default function ExerciseForm({ editing, onSave, onCancel }: Props) {
+  // When editing, start with the exercise's current name and muscles
+  const [name, setName] = useState(editing?.name ?? '')
+  const [roles, setRoles] = useState<Partial<Record<Muscle, Role>>>(() =>
+    Object.fromEntries([
+      ...(editing?.primary ?? []).map((m) => [m, 'primary']),
+      ...(editing?.secondary ?? []).map((m) => [m, 'secondary']),
+    ]))
 
   // Each click goes: off, primary, secondary, off
   function cycle(muscle: Muscle) {
@@ -29,7 +40,7 @@ export default function ExerciseForm({ onSave }: { onSave: (exercise: Exercise) 
 
   return (
     <section>
-      <h2>New exercise</h2>
+      <h2>{editing ? 'Edit exercise' : 'New exercise'}</h2>
       <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
       <p>Click a muscle once for primary, twice for secondary.</p>
       {MUSCLES.map((m) => (
@@ -37,7 +48,10 @@ export default function ExerciseForm({ onSave }: { onSave: (exercise: Exercise) 
           {m} {roles[m] && `(${roles[m]})`}
         </button>
       ))}
-      <p><button type="button" onClick={save}>Save exercise</button></p>
+      <p>
+        <button type="button" onClick={save}>{editing ? 'Save changes' : 'Save exercise'}</button>
+        {editing && <button type="button" onClick={onCancel}>Cancel</button>}
+      </p>
     </section>
   )
 }
