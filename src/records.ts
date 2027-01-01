@@ -55,6 +55,23 @@ export function best(sets: WorkoutSet[], metric: Metric) {
   return sets.reduce((top, s) => (score(metric, s) > score(metric, top) ? s : top))
 }
 
+// Distances with their own best time, in metres
+const DISTANCES: [string, number][] = [
+  ['100 m', 100], ['200 m', 200], ['400 m', 400], ['500 m', 500], ['1 km', 1000], ['1 mile', 1609.344], ['2 km', 2000],
+  ['5 km', 5000], ['10 km', 10000], ['20 km', 20000], ['Half marathon', 21097.5], ['40 km', 40000],
+  ['Marathon', 42195], ['100 km', 100000],
+]
+
+// A set counts towards a distance from just under it, so 3.1 miles is 5 km, to 5% over it
+const covers = (s: Values, metres: number) => s.seconds > 0 && s.distance >= metres * 0.995 && s.distance <= metres * 1.05
+
+// The fastest set at each distance that has one. If several tie, the first one counts
+export const bestTimes = (sets: WorkoutSet[]) =>
+  DISTANCES.flatMap(([name, metres]) => {
+    const matching = sets.filter((s) => covers(s, metres))
+    return matching.length > 0 ? [{ name, set: matching.reduce((top, s) => (s.seconds < top.seconds ? s : top)) }] : []
+  })
+
 // Whether a completed set beat everything before it. `completed` must be in workout order.
 // The first day of an exercise has nothing to beat, so it never counts.
 export function isRecord(set: WorkoutSet, completed: WorkoutSet[], exerciseKind: Kind, units: Units) {
@@ -62,7 +79,13 @@ export function isRecord(set: WorkoutSet, completed: WorkoutSet[], exerciseKind:
   const before = completed.slice(0, completed.indexOf(set))
     .filter((s) => s.exerciseId === set.exerciseId && kindOf(s, exerciseKind) === kind)
   if (!before.some((s) => s.date < set.date)) return false
-  // A tiny margin stops unit conversions counting as a gain
-  return metricsFor(kind, [...before, set], units)
+  const fasterAtDistance = DISTANCES.some(([, metres]) => {
+    const earlier = before.filter((s) => covers(s, metres))
+    return covers(set, metres) && earlier.length > 0 && earlier.every((s) => set.seconds < s.seconds)
+  })
+  if (fasterAtDistance) return true
+  // Pace is left out, or any short sprint would beat every long run.
+  // A tiny margin stops unit conversions counting as a gain.
+  return metricsFor(kind, [...before, set], units).filter((m) => !m.lower)
     .some((m) => score(m, set) > Math.max(...before.map((s) => score(m, s))) + 0.001)
 }

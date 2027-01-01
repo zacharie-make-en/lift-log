@@ -4,7 +4,7 @@ import { label } from './exercises'
 import { groupBy, readable } from './format'
 import type { Units } from './format'
 import { clock, describe, kindOf } from './measures'
-import { best, metricsFor } from './records'
+import { best, bestTimes, metricsFor } from './records'
 import type { SavedExercise, WorkoutSet } from './db'
 
 type Props = {
@@ -32,6 +32,7 @@ export default function Progress({ exercise, completed, units, onOpen }: Props) 
   const kind = sets.length > 0 ? kindOf(sets[sets.length - 1], exerciseKind) : exerciseKind
   const comparable = sets.filter((s) => kindOf(s, exerciseKind) === kind)
   const metrics = metricsFor(kind, comparable, units)
+  const times = kind === 'cardio' ? bestTimes(comparable) : []
   const metric = metrics[choice] ?? metrics[0]
   const points = groupBy(comparable, (s) => s.date)
     .map(([date, rows]) => ({ date, value: metric.show(metric.valueOf(best(rows, metric))) }))
@@ -63,6 +64,22 @@ export default function Progress({ exercise, completed, units, onOpen }: Props) 
             <p className="muted note">The one-rep max is worked out from your weight and reps. It is most accurate for sets of 10 reps or fewer.</p>
           )}
         </section>
+
+        {kind === 'cardio' && (
+          <section className="card">
+            <h2>Best times</h2>
+            {times.length === 0 && <p className="muted">Log a common distance, such as 1 km or 5 km, to see your best time.</p>}
+            <ul className="list">
+              {times.map(({ name, set }) => (
+                <li key={name}>
+                  <span>{name}</span>
+                  <span className="muted detail">{describe([set], exerciseKind, units)}, {readable(set.date)}</span>
+                  <strong>{clock(set.seconds)}</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="card">
           <h2>Best set each workout</h2>

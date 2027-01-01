@@ -57,9 +57,7 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 
 ## Database
 
-**Pending:** `sql/add-kinds.sql` was written on 2027-01-01 and the code needs it, but the user hasn't confirmed running it. It adds `exercises.kind` (`text`, not null, default `'reps'`, one of `reps`, `time`, `cardio`, `carry`), `sets.seconds` (`integer`, not null, default 0, `>= 0`) and `sets.distance_m` (`numeric`, not null, default 0, `>= 0`). It loosens `reps` to `>= 0`, adds a check that reps, seconds or distance is above 0, and brings the built-ins to 267. The tables below describe the structure before it.
-
-`sql/` holds only the scripts since 2027-01-01, not the full structure; the user ran `add-equipment.sql` that day. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
+`sql/` holds only the scripts since 2027-01-01, not the full structure; the user ran `add-equipment.sql` and then `add-kinds.sql` that day. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
 
 Every column is `not null` except `exercises.user_id`.
 
@@ -70,12 +68,16 @@ Every column is `not null` except `exercises.user_id`.
 | `id` | `uuid` | `gen_random_uuid()` | primary key |
 | `user_id` | `uuid` | `auth.uid()` | references `auth.users`, on delete cascade |
 | `date` | `date` | | |
-| `reps` | `integer` | | `reps > 0` |
+| `reps` | `integer` | | `reps >= 0` |
 | `weight_kg` | `numeric` | | `weight_kg >= 0` |
 | `created_at` | `timestamptz` | `now()` | |
 | `exercise_id` | `uuid` | | references `exercises`, no cascade, so an exercise with sets can't be deleted |
 | `done` | `boolean` | `true` | |
 | `position` | `integer` | | order within the day |
+| `seconds` | `integer` | `0` | `seconds >= 0` |
+| `distance_m` | `numeric` | `0` | `distance_m >= 0` |
+
+A check (`sets_measured_check`) also requires reps, seconds or distance to be above 0.
 
 `done` defaults to **true**, so always send it when adding unticked sets.
 
@@ -89,9 +91,10 @@ Every column is `not null` except `exercises.user_id`.
 | `primary_muscles` | `text[]` | | |
 | `secondary_muscles` | `text[]` | `'{}'` | |
 | `equipment` | `text` | `'None'` | one of the `EQUIPMENT` values |
+| `kind` | `text` | `'reps'` | `reps`, `time`, `cardio` or `carry` |
 
 - `user_id` null means a built-in exercise, shared by everyone. The app only offers edit and delete for custom ones. When adding built-ins by SQL, write `user_id` as null explicitly.
-- There are 227 built-ins. The unique constraint also stops duplicate built-ins, but it is case-sensitive and doesn't stop a custom exercise sharing a built-in's name and equipment. Only the check in `App.tsx` prevents those.
+- There are 267 built-ins. The unique constraint also stops duplicate built-ins, but it is case-sensitive and doesn't stop a custom exercise sharing a built-in's name and equipment. Only the check in `App.tsx` prevents those.
 - Muscle names aren't checked against `MUSCLES`.
 
 **`templates`** (unique on `(user_id, name)`)
@@ -135,7 +138,7 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Adding an exercise** to a workout creates one unticked set using the last completed set's values, or `firstValues` (such as 8 reps at 20 kg / 45 lb, or 20 minutes). "+ Add set" copies the set above it.
 - **Equipment:** each name and equipment pair is its own exercise, with its own history. Always show an exercise with `label()`, such as "Bench press (Barbell)"; equipment `None` shows just the name. Changing `EQUIPMENT` also needs SQL, as the database checks the values.
 - **Last time:** under each set's boxes, Workout shows the same set number from the last day before the one on screen with completed sets of that exercise. Sets beyond that day's count show nothing.
-- **Records** are worked out from `completed`, never stored, so editing or deleting a set updates them. A set is a record if it beats every earlier completed set of that exercise on any of the metrics from `metricsFor`: weight or estimated one-rep max (Epley), or reps when no weight was ever used; longest time; longest distance or fastest pace; or heaviest or longest carry. The first day of an exercise never counts.
+- **Records** are worked out from `completed`, never stored, so editing or deleting a set updates them. A set is a record if it beats every earlier completed set of that exercise on any of the metrics from `metricsFor`: weight or estimated one-rep max (Epley), or reps when no weight was ever used; longest time; longest distance; or heaviest or longest carry. Cardio also counts a faster time at one of `DISTANCES` (a set from 0.5% under to 5% over it, using its actual time). Overall pace is shown but never marks a record, as any sprint would win. The first day of an exercise never counts.
 - **Exercises are referenced by ID**, so renaming is safe. One with logged sets, ticked or not, can't be deleted.
 - **Templates** store exercises, sets, reps, time and distance, never weights. Items from before kinds have no `seconds` or `distance`; `fitKind` fills the gaps. Saving writes one item per set, in order, and editing does the same with each exercise's sets kept together; loading still honours `sets` > 1 from older templates. Loading adds unticked sets, with weights from the last completed set (same reps preferred, otherwise any, otherwise 0), and skips exercises that no longer exist.
 - **Muscle map:** each set gives 1 to primary muscles and 0.5 to secondary ones, over the selected day or the 7 days ending on it. Full colour is reached at 6 (day) or 14 (week).
