@@ -47,9 +47,7 @@ Stack: React 19, Vite, TypeScript, Supabase (auth, and Postgres with Row Level S
 
 ## Database
 
-**Pending:** `sql/add-equipment.sql` was written on 2027-01-01 and the code needs it, but the user hasn't confirmed running it. It adds `exercises.equipment` (`text`, not null, default `'None'`, limited to the `EQUIPMENT` values), replaces the unique constraint with `unique nulls not distinct (user_id, name, equipment)`, and brings the built-ins to 227. The tables below describe the structure before it.
-
-`sql/` holds only that script, not the full structure. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
+`sql/add-equipment.sql` is the one script in the repo, not the full structure; the user ran it on 2027-01-01. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
 
 Every column is `not null` except `exercises.user_id`.
 
@@ -69,7 +67,7 @@ Every column is `not null` except `exercises.user_id`.
 
 `done` defaults to **true**, so always send it when adding unticked sets.
 
-**`exercises`** (unique on `(user_id, name)`, which the upsert in `saveExercises` relies on)
+**`exercises`** (unique on `(user_id, name, equipment)`, nulls not distinct, which the upsert in `saveExercises` relies on)
 
 | Column | Type | Default | Constraints |
 | --- | --- | --- | --- |
@@ -78,9 +76,10 @@ Every column is `not null` except `exercises.user_id`.
 | `name` | `text` | | |
 | `primary_muscles` | `text[]` | | |
 | `secondary_muscles` | `text[]` | `'{}'` | |
+| `equipment` | `text` | `'None'` | one of the `EQUIPMENT` values |
 
 - `user_id` null means a built-in exercise, shared by everyone. The app only offers edit and delete for custom ones. When adding built-ins by SQL, write `user_id` as null explicitly.
-- The unique constraint is case-sensitive, and doesn't stop duplicate built-ins (nulls count as different) or a custom exercise sharing a built-in's name. Only the check in `App.tsx` prevents those.
+- There are 227 built-ins. The unique constraint also stops duplicate built-ins, but it is case-sensitive and doesn't stop a custom exercise sharing a built-in's name and equipment. Only the check in `App.tsx` prevents those.
 - Muscle names aren't checked against `MUSCLES`.
 
 **`templates`** (unique on `(user_id, name)`)
