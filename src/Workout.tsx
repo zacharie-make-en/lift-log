@@ -16,7 +16,7 @@ type Props = {
   onAdd: (row: { exerciseId: string; reps: number; weight: number }) => void
   onUpdate: (set: WorkoutSet) => void
   onReorder: (sets: WorkoutSet[]) => void
-  onRemove: (id: string) => void
+  onRemove: (ids: string[]) => void
 }
 
 export default function Workout({ date, exercises, daySets, lastSet, unit, busy, onAdd, onUpdate, onReorder, onRemove }: Props) {
@@ -33,18 +33,26 @@ export default function Workout({ date, exercises, daySets, lastSet, unit, busy,
     onAdd({ exerciseId, reps: last?.reps ?? 8, weight })
   }
 
+  // Remove an exercise and all its sets from this day, asking first if any are ticked
+  function removeExercise(name: string, rows: WorkoutSet[]) {
+    const done = rows.filter((s) => s.done).length
+    if (done > 0 && !window.confirm(`Remove ${name} from this workout? This deletes ${done} completed set(s).`)) return
+    onRemove(rows.map((s) => s.id))
+  }
+
   return (
     <div key={date}>
       {ids.map((id, g) => {
         const rows = groups[g]
-        const name = exercises.find((e) => e.id === id)?.name
+        const name = exercises.find((e) => e.id === id)?.name ?? 'exercise'
         const previous = rows[rows.length - 1]
         return (
           <section key={id}>
             <h3>
               {name}{' '}
-              <MoveButtons label={name ?? 'exercise'} first={g === 0} last={g === ids.length - 1} busy={busy}
+              <MoveButtons label={name} first={g === 0} last={g === ids.length - 1} busy={busy}
                 onMove={(by) => moveExercise(g, by)} />
+              <button aria-label={`Remove ${name}`} disabled={busy} onClick={() => removeExercise(name, rows)}>✕</button>
             </h3>
             <table>
               <thead>
@@ -54,7 +62,7 @@ export default function Workout({ date, exercises, daySets, lastSet, unit, busy,
                 {rows.map((s, i) => (
                   <SetRow key={`${s.id}-${unit}`} number={i + 1} set={s} unit={unit}
                     last={i === rows.length - 1} busy={busy}
-                    onMove={(by) => moveSet(g, i, by)} onUpdate={onUpdate} onRemove={onRemove} />
+                    onMove={(by) => moveSet(g, i, by)} onUpdate={onUpdate} onRemove={(id) => onRemove([id])} />
                 ))}
               </tbody>
             </table>

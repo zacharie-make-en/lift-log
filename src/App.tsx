@@ -195,7 +195,7 @@ export default function App() {
           onAdd={(row) => change(() => db.addSets([{ ...row, date, done: false }], nextPosition))}
           onUpdate={updateSet}
           onReorder={reorderSets}
-          onRemove={(id) => change(() => db.deleteSets([id]))}
+          onRemove={(ids) => change(() => db.deleteSets(ids))}
         />
         <MuscleMap sets={completed} exercises={exercises} date={date} />
       </>)}
