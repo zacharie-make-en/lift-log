@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import ExerciseForm from './ExerciseForm'
+import ExerciseList from './ExerciseList'
+import History from './History'
 import MuscleMap from './MuscleMap'
 import Settings from './Settings'
 import Templates from './Templates'
@@ -17,22 +18,15 @@ function toDay(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+// The day before (-1) or after (1). Starting at noon avoids clock-change problems
+function shiftDay(day: string, by: -1 | 1) {
+  const d = new Date(`${day}T12:00:00`)
+  d.setDate(d.getDate() + by)
+  return toDay(d)
+}
+
 type Unit = 'kg' | 'lb'
 const PAGES = ['Workout', 'History', 'Exercises', 'Settings']
-const LB_PER_KG = 2.20462262
-
-// Weights are always saved in kg and only converted for the screen
-const fromKg = (kg: number, unit: Unit) => Math.round((unit === 'lb' ? kg * LB_PER_KG : kg) * 10) / 10
-
-// Put sets with the same exercise, reps and weight together
-function groupSets(list: WorkoutSet[]) {
-  const groups = new Map<string, WorkoutSet[]>()
-  for (const s of list) {
-    const key = `${s.exerciseId}|${s.reps}|${s.weight.toFixed(3)}`
-    groups.set(key, [...(groups.get(key) ?? []), s])
-  }
-  return [...groups.entries()]
-}
 
 export default function App() {
   const [sets, setSets] = useState<WorkoutSet[]>([])
@@ -41,7 +35,6 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [unit, setUnit] = useState<Unit>(() => (localStorage.getItem('unit') === 'lb' ? 'lb' : 'kg'))
-  const custom = exercises.filter((e) => !e.isDefault)
   // Only ticked sets count for history, the muscle map and "last time"
   const completed = sets.filter((s) => s.done)
 
@@ -131,17 +124,10 @@ export default function App() {
     return done.filter((s) => s.reps === reps).at(-1) ?? done.at(-1)
   }
 
-  // Text like "Bench press: 3 × 8 at 60 kg"
-  const describe = (group: WorkoutSet[]) => {
-    const { exerciseId, reps, weight } = group[0]
-    return `${nameOf(exerciseId)}: ${group.length} × ${reps} at ${fromKg(weight, unit)} ${unit}`
-  }
-
   const daySets = sets.filter((s) => s.date === date)
   const nextPosition = Math.max(0, ...daySets.map((s) => s.position)) + 1 // new sets go last
-  const dates = [...new Set(completed.map((s) => s.date))].sort().reverse()
 
-  // The name of the custom exercise being edited, or null when adding a new one
+  // The ID of the custom exercise being edited, or null when adding a new one
   const [editing, setEditing] = useState<string | null>(null)
 
   function saveExercise(saved: Exercise) {
@@ -175,29 +161,37 @@ export default function App() {
     if (editing === id) setEditing(null)
   }
 
-  if (!ready) return <p>Loading your workouts...</p>
+  if (!ready) return <main><p>Loading your workouts...</p></main>
 
   return (
-    <main>
-      <h1>Lift log</h1>
-      <nav>
-        {PAGES.map((p) => (
-          <a key={p} href={`#${p.toLowerCase()}`} className={p === page ? 'active' : ''}>{p}</a>
-        ))}
-      </nav>
+    <>
+    <header className="top">
+      <div>
+        <strong>Lift log</strong>
+        <nav>
+          {PAGES.map((p) => (
+            <a key={p} href={`#${p.toLowerCase()}`} className={p === page ? 'active' : ''}
+              aria-current={p === page ? 'page' : undefined}>{p}</a>
+          ))}
+        </nav>
+        <button onClick={() => supabase.auth.signOut()}>Sign out</button>
+      </div>
+    </header>
 
+    <main className={page === 'Workout' || page === 'Exercises' ? 'wide' : ''}>
       {page === 'Workout' && (<>
-        <p>
-          <label>
-            Workout date
-            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-          </label>
-        </p>
-        <p><button onClick={() => setDate(toDay(new Date()))}>Go to today</button></p>
-        <Templates
-          exercises={exercises} daySets={daySets} lastSet={lastSet} busy={busy}
-          onLoad={(rows) => change(() => db.addSets(rows.map((r) => ({ ...r, date, done: false })), nextPosition))}
-        />
+        <div className="row toolbar">
+          <button aria-label="Previous day" onClick={() => setDate(shiftDay(date, -1))}>‹</button>
+          <input type="date" aria-label="Workout date" value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <button aria-label="Next day" onClick={() => setDate(shiftDay(date, 1))}>›</button>
+          <button onClick={() => setDate(toDay(new Date()))}>Today</button>
+          <Templates
+            exercises={exercises} daySets={daySets} lastSet={lastSet} busy={busy}
+            onLoad={(rows) => change(() => db.addSets(rows.map((r) => ({ ...r, date, done: false })), nextPosition))}
+          />
+        </div>
+        <div className="columns">
         <Workout
           date={date} exercises={exercises} daySets={daySets} lastSet={lastSet} unit={unit} busy={busy}
           onAdd={(row) => change(() => db.addSets([{ ...row, date, done: false }], nextPosition))}
@@ -206,59 +200,24 @@ export default function App() {
           onRemove={(ids) => change(() => db.deleteSets(ids))}
         />
         <MuscleMap sets={completed} exercises={exercises} date={date} />
+        </div>
       </>)}
 
       {page === 'History' && (
-      <div>
-        <h2>History</h2>
-        {dates.length === 0 && <p>Your workouts will show here.</p>}
-        <ul>
-          {dates.map((d) => {
-            const done = completed.filter((s) => s.date === d)
-            return (
-              <li key={d}>
-                <button onClick={() => { setDate(d); window.location.hash = 'workout' }}>{d}</button>{' '}
-                <ul>
-                  {groupSets(done).map(([key, group]) => (
-                    <li key={key}>{describe(group)}</li>
-                  ))}
-                </ul>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-
+        <History completed={completed} exercises={exercises} unit={unit}
+          onOpen={(d) => { setDate(d); window.location.hash = 'workout' }} />
       )}
 
-      {page === 'Exercises' && (<>
-      <div>
-        <h2>Your exercises</h2>
-        {custom.length === 0 && <p>Exercises you add will show here.</p>}
-        <ul>
-          {custom.map((e) => (
-            <li key={e.id}>
-              {e.name}
-              <button onClick={() => setEditing(e.id)}>Edit</button>
-              <button onClick={() => deleteExercise(e.id)}>Delete</button>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <ExerciseForm
-        key={editing ?? 'new'}
-        editing={custom.find((e) => e.id === editing)}
-        onSave={saveExercise}
-        onCancel={() => setEditing(null)}
-      />
-
-      </>)}
+      {page === 'Exercises' && (
+        <ExerciseList exercises={exercises} editing={editing} onEdit={setEditing}
+          onSave={saveExercise} onDelete={deleteExercise} />
+      )}
 
       {page === 'Settings' && (<>
         <Settings unit={unit} onUnitChange={changeUnit} />
         <Backup sets={sets} exercises={exercises} busy={busy} change={change} />
       </>)}
     </main>
+    </>
   )
 }

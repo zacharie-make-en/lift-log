@@ -40,12 +40,13 @@ export default function AuthGate() {
     setMessage(error ? error.message : 'Check your email to confirm your account.')
   }
 
-  if (loading) return <p>Loading...</p>
+  if (loading) return <main><p>Loading...</p></main>
 
   if (session) return <App />
 
   return (
     <main>
+      <section className="card login">
       <h1>Lift log</h1>
       <form onSubmit={logIn}>
         <label>
@@ -56,10 +57,11 @@ export default function AuthGate() {
           Password
           <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
-        <button>Log in</button>
+        <button className="primary">Log in</button>
         <button type="button" onClick={signUp}>Sign up</button>
       </form>
-      <p>{message}</p>
+      {message && <p>{message}</p>}
+      </section>
     </main>
   )
 }

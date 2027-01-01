@@ -42,21 +42,23 @@ export default function Workout({ date, exercises, daySets, lastSet, unit, busy,
 
   return (
     <div key={date}>
+      {ids.length === 0 && <p className="card muted">Nothing here yet. Add an exercise below, or use a template.</p>}
       {ids.map((id, g) => {
         const rows = groups[g]
         const name = exercises.find((e) => e.id === id)?.name ?? 'exercise'
         const previous = rows[rows.length - 1]
         return (
-          <section key={id}>
+          <section key={id} className="card">
             <h3>
-              {name}{' '}
+              {name}
+              <span className="muted count">{rows.filter((s) => s.done).length} of {rows.length} sets done</span>
               <MoveButtons label={name} first={g === 0} last={g === ids.length - 1} busy={busy}
                 onMove={(by) => moveExercise(g, by)} />
-              <button aria-label={`Remove ${name}`} disabled={busy} onClick={() => removeExercise(name, rows)}>✕</button>
+              <button className="icon danger" aria-label={`Remove ${name}`} disabled={busy} onClick={() => removeExercise(name, rows)}>✕</button>
             </h3>
-            <table>
+            <table className="sets">
               <thead>
-                <tr><th>Set</th><th>Weight ({unit})</th><th>Reps</th><th>Done</th><th>Order</th><th>Remove</th></tr>
+                <tr><th>Set</th><th>Weight ({unit})</th><th>Reps</th><th>Done</th><th aria-label="Order and remove" /></tr>
               </thead>
               <tbody>
                 {rows.map((s, i) => (
@@ -128,10 +130,10 @@ function SetRow({ number, set, unit, last, busy, onMove, onUpdate, onRemove }: R
         onChange={(e) => setWeight(e.target.value)} onBlur={saveEdits} /></td>
       <td><input type="number" min="1" aria-label="Reps" value={reps}
         onChange={(e) => setReps(e.target.value)} onBlur={saveEdits} /></td>
-      <td><button className={set.done ? 'primary' : ''} aria-label="Done" aria-pressed={set.done}
+      <td><button className={set.done ? 'tick primary' : 'tick'} aria-label="Done" aria-pressed={set.done}
         onClick={() => onUpdate({ ...current(), done: !set.done })}>✓</button></td>
-      <td><MoveButtons label={`set ${number}`} first={number === 1} last={last} busy={busy} onMove={onMove} /></td>
-      <td><button aria-label="Remove set" onClick={() => onRemove(set.id)}>✕</button></td>
+      <td className="tools"><MoveButtons label={`set ${number}`} first={number === 1} last={last} busy={busy} onMove={onMove} />
+        <button className="icon danger" aria-label="Remove set" onClick={() => onRemove(set.id)}>✕</button></td>
     </tr>
   )
 }

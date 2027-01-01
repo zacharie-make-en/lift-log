@@ -1,21 +1,22 @@
-/* Every colour in the app. color-scheme also themes the browser's own inputs, buttons and scrollbars. */
+/* Every colour in the app, as light-dark(light mode, dark mode).
+   color-scheme picks which one, and also themes the browser's own inputs, buttons and scrollbars.
+   It follows the computer unless a theme was chosen in Settings. */
 :root {
-  color-scheme: light;
-  --background: #ffffff;
-  --text: #111111;
-  --border: #d9dce1;
+  color-scheme: light dark;
+  --background: light-dark(#f4f5f7, #121418); /* behind everything */
+  --surface: light-dark(#ffffff, #1c1f26); /* cards and the header */
+  --control: light-dark(#ffffff, #262a33); /* buttons and inputs */
+  --control-hover: light-dark(#f0f1f4, #313641);
+  --text: light-dark(#15171c, #e6e8ec);
+  --muted: light-dark(#5c6370, #a0a7b4); /* less important text */
+  --border: light-dark(#d9dce1, #3a404b);
   --accent: #c2185b; /* filled buttons, with white text on top */
-  --highlight: #c2185b; /* accent-coloured text, outlines and worked muscles */
-  --done-row: #c2185b1f;
-  --figure: #d5dae1;
+  --accent-hover: #a3154c;
+  --highlight: light-dark(#c2185b, #f2699b); /* accent-coloured text, outlines and worked muscles */
+  --done-row: light-dark(#c2185b1f, #f2699b26);
+  --danger: light-dark(#b3261e, #ff8a80);
+  --figure: light-dark(#d5dae1, #3a404b);
 }
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --background: #16181d;
-  --text: #e6e8ec;
-  --border: #363b45;
-  --highlight: #f2699b;
-  --done-row: #f2699b26;
-  --figure: #3a404b;
-}
-body { font-family: system-ui, sans-serif; background: var(--background); color: var(--text); }
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; background: var(--background); color: var(--text); }

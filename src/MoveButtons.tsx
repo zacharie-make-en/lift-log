@@ -10,8 +10,8 @@ type Props = {
 export default function MoveButtons({ label, first, last, busy, onMove }: Props) {
   return (
     <span className="move">
-      <button type="button" aria-label={`Move ${label} up`} disabled={busy || first} onClick={() => onMove(-1)}>↑</button>
-      <button type="button" aria-label={`Move ${label} down`} disabled={busy || last} onClick={() => onMove(1)}>↓</button>
+      <button type="button" className="icon" aria-label={`Move ${label} up`} disabled={busy || first} onClick={() => onMove(-1)}>↑</button>
+      <button type="button" className="icon" aria-label={`Move ${label} down`} disabled={busy || last} onClick={() => onMove(1)}>↓</button>
     </span>
   )
 }

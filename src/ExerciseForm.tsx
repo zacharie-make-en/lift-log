@@ -39,19 +39,21 @@ export default function ExerciseForm({ editing, onSave, onCancel }: Props) {
   }
 
   return (
-    <section>
+    <section className="card">
       <h2>{editing ? 'Edit exercise' : 'New exercise'}</h2>
       <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
-      <p>Click a muscle once for primary, twice for secondary.</p>
-      {MUSCLES.map((m) => (
-        <button key={m} type="button" className={roles[m]} onClick={() => cycle(m)}>
-          {m} {roles[m] && `(${roles[m]})`}
-        </button>
-      ))}
-      <p>
-        <button type="button" onClick={save}>{editing ? 'Save changes' : 'Save exercise'}</button>
+      <p className="muted">Click a muscle once for primary, twice for secondary.</p>
+      <div className="row">
+        {MUSCLES.map((m) => (
+          <button key={m} type="button" className={roles[m]} onClick={() => cycle(m)}>
+            {m} {roles[m] && `(${roles[m]})`}
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        <button type="button" className="primary" onClick={save}>{editing ? 'Save changes' : 'Save exercise'}</button>
         {editing && <button type="button" onClick={onCancel}>Cancel</button>}
-      </p>
+      </div>
     </section>
   )
 }

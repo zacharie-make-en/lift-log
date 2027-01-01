@@ -24,16 +24,18 @@ Stack: React 19, Vite, TypeScript, Supabase (auth, and Postgres with Row Level S
 | --- | --- |
 | `main.tsx` | Entry point, renders `AuthGate` |
 | `AuthGate.tsx` | Login and sign-up form; renders `App` once there is a session |
-| `App.tsx` | Holds the main state (sets, exercises, date, unit), picks the page, and contains the History page and exercise list |
+| `App.tsx` | Holds the main state (sets, exercises, date, unit) and picks the page |
+| `ExerciseList.tsx` | Searchable list of custom and built-in exercises, with the form beside it |
+| `History.tsx` | One card per day, newest first, with ticked sets grouped by exercise |
 | `Workout.tsx` | The day's sets as one table per exercise: edit, tick, add, reorder, remove |
 | `Templates.tsx` | Save, load and delete templates; opens the editor |
 | `TemplateEditor.tsx` | Edit a template's name, exercises, sets, reps and order |
 | `MoveButtons.tsx`, `move.ts` | The ↑/↓ buttons, and the helper that swaps two list items |
 | `MuscleMap.tsx` | Front and back SVG body, shaded by sets worked |
 | `ExerciseForm.tsx` | Add or edit a custom exercise and its muscles |
-| `Settings.tsx` | Account, password, light/dark theme, kg/lb |
+| `Settings.tsx` | Account, password, system/light/dark theme, kg/lb |
 | `index.css` | The colour variables for both themes |
-| `App.css` | All other styles |
+| `App.css` | All other styles: header, cards, buttons, inputs, tables |
 | `Backup.tsx` | Export and import JSON (shown on the Settings page) |
 | `db.ts` | Queries for sets and exercises; converts database rows to app types |
 | `exercises.ts` | The `MUSCLES` list and the `Muscle` and `Exercise` types |
@@ -107,7 +109,9 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Saving:** most changes go through `change()` in `App.tsx`, which sets `busy`, runs the action, then reloads all sets and exercises. Ticking or editing a set uses `updateSet()` instead, which updates the screen first and reloads only if saving fails. Templates load and save on their own, straight from `Templates.tsx`.
 - **Only ticked sets (`done`) count** for History, the muscle map and "last time" values. In `App.tsx`, use `completed` for these, not `sets`. Backups include unticked sets too.
 - **Weights are always stored in kg.** They are converted and rounded to 0.1 for display only. A set's weight is converted back only if the user changed it, so rounding never alters saved values. The unit is saved in Supabase user metadata, with a copy in `localStorage`.
-- **Theme:** `data-theme` on `<html>`, saved in `localStorage` only (per browser, default light) and set by a script in `index.html` before the page draws. Use the variables in `index.css` for every colour, never a fixed one, and check both themes.
+- **Theme:** follows the computer by default. Choosing Light or Dark sets `data-theme` on `<html>` and saves it in `localStorage` only (per browser); a script in `index.html` applies it before the page draws. Colours are `light-dark()` pairs. Use the variables in `index.css` for every colour, never a fixed one, and check both themes.
+- **Layout:** Workout and Exercises have two columns (`.columns`): a list on the left, and a sticky muscle map or form on the right, stacked below 960px wide. Other pages are 760px wide.
+- **Shared style:** put each section in a `.card` and lay out controls with `.row`. Buttons are plain by default; add `.primary` for the main action or the chosen option, `.danger` for deleting, `.icon` for small symbol buttons, and wrap "pick one" buttons in `.choice`. `.secondary` only marks a secondary muscle.
 - **Dates** are `YYYY-MM-DD` text in the user's local time and are compared as text. Avoid `toISOString()` for "today", since it gives the UTC date. The chosen day is kept in `sessionStorage` so it survives a refresh, but only when it isn't today; a new tab starts on today.
 - **Set order** within a day comes from `position`; `created_at` only records when a set was logged (and breaks ties), so never change it to reorder. `getSets` sorts by date then position, and `daySets` and `lastSet` rely on that. New sets go after the day's highest position. The ↑/↓ buttons on the Workout page call `reorderSets`, which renumbers the day from 1. Positions can have gaps, and an imported day may not start at 1. An exercise's place in the day is that of its first set. `getSets` reads in pages because Supabase limits rows per request.
 - **Adding an exercise** to a workout creates one unticked set using the last completed set's reps and weight, or 8 reps at 20 kg / 45 lb. "+ Add set" copies the set above it.

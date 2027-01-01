@@ -82,15 +82,15 @@ export default function Templates({ exercises, daySets, lastSet, busy, onLoad }:
   }
 
   return (
-    <p>
+    <div className="row">
       <select value={selected} onChange={(e) => setSelected(e.target.value)}>
         <option value="">Use a template...</option>
         {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
       </select>{' '}
-      {template && <button disabled={busy} onClick={load}>Add to workout</button>}{' '}
+      {template && <button className="primary" disabled={busy} onClick={load}>Add to workout</button>}{' '}
       {template && <button onClick={() => setEditing(true)}>Edit template</button>}{' '}
-      {template && <button onClick={() => deleteTemplate(template)}>Delete template</button>}{' '}
-      {daySets.length > 0 && <button onClick={saveTemplate}>Save this workout as a template</button>}
-    </p>
+      {template && <button className="danger" onClick={() => deleteTemplate(template)}>Delete template</button>}{' '}
+      {daySets.length > 0 && <button onClick={saveTemplate}>Save as template</button>}
+    </div>
   )
 }

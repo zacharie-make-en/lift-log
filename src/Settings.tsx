@@ -2,19 +2,24 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 
 type Unit = 'kg' | 'lb'
-type Theme = 'light' | 'dark'
+const THEMES = ['System', 'Light', 'Dark']
 
 export default function Settings({ unit, onUnitChange }: { unit: Unit; onUnitChange: (unit: Unit) => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
-  // index.html sets the theme when the page opens
-  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'))
+  // '' means follow the computer. index.html applies the saved theme when the page opens.
+  const [theme, setTheme] = useState(() => localStorage.getItem('theme') ?? '')
 
-  function changeTheme(next: Theme) {
+  function changeTheme(next: string) {
     setTheme(next)
-    document.documentElement.dataset.theme = next
-    localStorage.setItem('theme', next)
+    if (next) {
+      document.documentElement.dataset.theme = next
+      localStorage.setItem('theme', next)
+    } else {
+      delete document.documentElement.dataset.theme
+      localStorage.removeItem('theme')
+    }
   }
 
   useEffect(() => {
@@ -30,27 +35,41 @@ export default function Settings({ unit, onUnitChange }: { unit: Unit; onUnitCha
 
   return (
     <>
-      <h2>Account</h2>
-      <p>
-        Signed in as {email}{' '}
-        <button onClick={() => supabase.auth.signOut()}>Sign out</button>
-      </p>
-      <form onSubmit={changePassword}>
-        <label>
-          New password
-          <input type="password" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        <button>Change password</button>
-      </form>
-      <p>{message}</p>
+      <section className="card">
+        <h2>Account</h2>
+        <p>Signed in as {email}</p>
+        <form onSubmit={changePassword}>
+          <label>
+            New password
+            <input type="password" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <button>Change password</button>
+        </form>
+        {message && <p>{message}</p>}
+      </section>
 
-      <h2>Appearance</h2>
-      <button className={theme === 'light' ? 'primary' : ''} aria-pressed={theme === 'light'} onClick={() => changeTheme('light')}>Light</button>{' '}
-      <button className={theme === 'dark' ? 'primary' : ''} aria-pressed={theme === 'dark'} onClick={() => changeTheme('dark')}>Dark</button>
+      <section className="card">
+        <h2>Appearance</h2>
+        <div className="choice">
+          {THEMES.map((name) => {
+            const value = name === 'System' ? '' : name.toLowerCase()
+            return (
+              <button key={name} className={theme === value ? 'primary' : ''} aria-pressed={theme === value}
+                onClick={() => changeTheme(value)}>{name}</button>
+            )
+          })}
+        </div>
+      </section>
 
-      <h2>Units</h2>
-      <button className={unit === 'kg' ? 'primary' : ''} onClick={() => onUnitChange('kg')}>kg</button>{' '}
-      <button className={unit === 'lb' ? 'primary' : ''} onClick={() => onUnitChange('lb')}>lb</button>
+      <section className="card">
+        <h2>Units</h2>
+        <div className="choice">
+          {(['kg', 'lb'] as const).map((u) => (
+            <button key={u} className={unit === u ? 'primary' : ''} aria-pressed={unit === u}
+              onClick={() => onUnitChange(u)}>{u}</button>
+          ))}
+        </div>
+      </section>
     </>
   )
 }

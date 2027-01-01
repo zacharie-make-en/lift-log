@@ -6,8 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>lift-log</title>
     <script>
-      // Set the saved theme before anything is drawn, so dark mode doesn't flash white
-      document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
+      // Set the chosen theme before anything is drawn, so dark mode doesn't flash white.
+      // With none chosen, the colours follow the computer's setting.
+      const theme = localStorage.getItem('theme')
+      if (theme) document.documentElement.dataset.theme = theme
     </script>
   </head>
   <body>

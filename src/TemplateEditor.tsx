@@ -50,7 +50,7 @@ export default function TemplateEditor({ template, exercises, onSave, onCancel }
   }
 
   return (
-    <section className="editor">
+    <section className="card">
       <h2>Edit template</h2>
       <label>
         Name
@@ -64,7 +64,7 @@ export default function TemplateEditor({ template, exercises, onSave, onCancel }
               {title}{' '}
               <MoveButtons label={title} first={g === 0} last={g === groups.length - 1} busy={saving}
                 onMove={(by) => setGroups(move(groups, g, by))} />
-              <button type="button" aria-label={`Remove ${title}`} onClick={() => setReps(g, [])}>✕</button>
+              <button type="button" className="icon danger" aria-label={`Remove ${title}`} onClick={() => setReps(g, [])}>✕</button>
             </h3>
             <table>
               <thead>
@@ -78,7 +78,7 @@ export default function TemplateEditor({ template, exercises, onSave, onCancel }
                       onChange={(e) => setReps(g, group.reps.map((r, n) => (n === i ? e.target.value : r)))} /></td>
                     <td><MoveButtons label={`set ${i + 1}`} first={i === 0} last={i === group.reps.length - 1}
                       busy={saving} onMove={(by) => setReps(g, move(group.reps, i, by))} /></td>
-                    <td><button type="button" aria-label="Remove set"
+                    <td><button type="button" className="icon danger" aria-label="Remove set"
                       onClick={() => setReps(g, group.reps.filter((_, n) => n !== i))}>✕</button></td>
                   </tr>
                 ))}
@@ -99,10 +99,10 @@ export default function TemplateEditor({ template, exercises, onSave, onCancel }
           ))}
         </select>
       </p>
-      <p>
+      <div className="row">
         <button type="button" className="primary" disabled={saving} onClick={save}>Save changes</button>
         <button type="button" disabled={saving} onClick={onCancel}>Cancel</button>
-      </p>
+      </div>
     </section>
   )
 }

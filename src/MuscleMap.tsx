@@ -80,14 +80,16 @@ export default function MuscleMap({ sets, exercises, date }: Props) {
   const top = days === 1 ? 6 : 14
 
   return (
-    <div className="map">
+    <section className="card">
       <h2>Muscles worked</h2>
-      <button className={days === 1 ? 'primary' : ''} onClick={() => setDays(1)}>This day</button>{' '}
-      <button className={days === 7 ? 'primary' : ''} onClick={() => setDays(7)}>7 days to this date</button>
+      <div className="choice">
+        <button className={days === 1 ? 'primary' : ''} aria-pressed={days === 1} onClick={() => setDays(1)}>This day</button>
+        <button className={days === 7 ? 'primary' : ''} aria-pressed={days === 7} onClick={() => setDays(7)}>7 days to this date</button>
+      </div>
       <div className="figures">
         <Figure shapes={FRONT} score={score} top={top} />
         <Figure shapes={BACK} score={score} top={top} />
       </div>
-    </div>
+    </section>
   )
 }

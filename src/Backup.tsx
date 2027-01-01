@@ -58,7 +58,7 @@ export default function Backup({ sets, exercises, busy, change }: Props) {
   }
 
   return (
-    <div>
+    <section className="card">
       <h2>Backup</h2>
       <button onClick={exportData}>Export backup</button>
       <p>
@@ -67,6 +67,6 @@ export default function Backup({ sets, exercises, busy, change }: Props) {
           <input type="file" accept=".json" disabled={busy} onChange={importData} />
         </label>
       </p>
-    </div>
+    </section>
   )
 }
