@@ -44,6 +44,7 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 | `App.css` | All other styles: header, cards, buttons, inputs, tables |
 | `Backup.tsx` | Export and import JSON (shown on the Settings page) |
 | `db.ts` | Queries for sets and exercises; converts database rows to app types |
+| `format.ts` | The `Unit` type, and helpers that show weights and dates |
 | `exercises.ts` | The `MUSCLES` and `EQUIPMENT` lists, the exercise types, and the `label` and `matches` helpers |
 | `supabaseClient.ts` | The Supabase client |
 
@@ -125,6 +126,7 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Set order** within a day comes from `position`; `created_at` only records when a set was logged (and breaks ties), so never change it to reorder. `getSets` sorts by date then position, and `daySets` and `lastSet` rely on that. New sets go after the day's highest position. The ↑/↓ buttons on the Workout page call `reorderSets`, which renumbers the day from 1. Positions can have gaps, and an imported day may not start at 1. An exercise's place in the day is that of its first set. `getSets` reads in pages because Supabase limits rows per request.
 - **Adding an exercise** to a workout creates one unticked set using the last completed set's reps and weight, or 8 reps at 20 kg / 45 lb. "+ Add set" copies the set above it.
 - **Equipment:** each name and equipment pair is its own exercise, with its own history. Always show an exercise with `label()`, such as "Bench press (Barbell)"; equipment `None` shows just the name. Changing `EQUIPMENT` also needs SQL, as the database checks the values.
+- **Last time:** under each set's boxes, Workout shows the same set number from the last day before the one on screen with completed sets of that exercise. Sets beyond that day's count show nothing.
 - **Exercises are referenced by ID**, so renaming is safe. One with logged sets, ticked or not, can't be deleted.
 - **Templates** store exercises, sets and reps, never weights. Saving writes one item per set, in order, and editing does the same with each exercise's sets kept together; loading still honours `sets` > 1 from older templates. Loading adds unticked sets, with weights from the last completed set (same reps preferred, otherwise any, otherwise 0), and skips exercises that no longer exist.
 - **Muscle map:** each set gives 1 to primary muscles and 0.5 to secondary ones, over the selected day or the 7 days ending on it. Full colour is reached at 6 (day) or 14 (week).

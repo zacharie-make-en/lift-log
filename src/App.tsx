@@ -195,7 +195,7 @@ export default function App() {
         </div>
         <div className="columns">
         <Workout
-          date={date} exercises={exercises} daySets={daySets} lastSet={lastSet} unit={unit} busy={busy}
+          date={date} exercises={exercises} daySets={daySets} completed={completed} lastSet={lastSet} unit={unit} busy={busy}
           onAdd={(row) => change(() => db.addSets([{ ...row, date, done: false }], nextPosition))}
           onUpdate={updateSet}
           onReorder={reorderSets}

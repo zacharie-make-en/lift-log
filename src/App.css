@@ -85,6 +85,7 @@ th, td { padding: 6px 10px; text-align: left; }
 th { font-size: 13px; font-weight: 500; color: var(--muted); }
 tr.done { background: var(--done-row); }
 .sets th:first-child, .sets td:first-child { width: 32px; }
+.sets small { display: block; font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .tick { min-width: 52px; font-size: 18px; }
 .count { font-size: 14px; font-weight: 400; margin-left: 8px; }
 /* With a mouse, ordering and removing stay faint until you point at the row or tab into it */
