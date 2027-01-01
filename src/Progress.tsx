@@ -65,7 +65,7 @@ export default function Progress({ exercise, completed, units, onOpen }: Props) 
           )}
         </section>
 
-        {kind === 'cardio' && (
+        {kind === 'cardio' && comparable.some((s) => s.distance > 0) && (
           <section className="card">
             <h2>Best times</h2>
             {times.length === 0 && <p className="muted">Log a common distance, such as 1 km or 5 km, to see your best time.</p>}

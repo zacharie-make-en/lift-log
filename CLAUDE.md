@@ -30,7 +30,8 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 | `AuthGate.tsx` | Login and sign-up form; renders `App` once there is a session |
 | `App.tsx` | Holds the main state (sets, exercises, date, units) and picks the page |
 | `ExerciseList.tsx` | Searchable list of custom and built-in exercises, with the form beside it |
-| `History.tsx` | One card per day, newest first, with ticked sets grouped by exercise |
+| `History.tsx` | The week summary, then one card per day, newest first, with ticked sets grouped by exercise |
+| `WeekSummary.tsx` | One week's strength and cardio side by side, at the top of History |
 | `Workout.tsx` | The day's sets as one table per exercise: edit, tick, add, reorder, remove |
 | `Templates.tsx` | Save, load and delete templates; opens the editor |
 | `TemplateEditor.tsx` | Edit a template's name, exercises, sets, reps and order |
@@ -49,7 +50,7 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 | `App.css` | All other styles: header, cards, buttons, inputs, tables |
 | `Backup.tsx` | Export and import JSON (shown on the Settings page) |
 | `db.ts` | Queries for sets and exercises; converts database rows to app types |
-| `format.ts` | The `Units` type, and helpers that group lists and show weights and dates |
+| `format.ts` | The `Units` type, and helpers that group lists, work with days and show weights and dates |
 | `exercises.ts` | The `MUSCLES` and `EQUIPMENT` lists, the exercise types, and the `label` and `matches` helpers |
 | `supabaseClient.ts` | The Supabase client |
 
@@ -57,7 +58,7 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 
 ## Database
 
-`sql/` holds only the scripts since 2027-01-01, not the full structure; the user ran `add-equipment.sql` and then `add-kinds.sql` that day. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
+`sql/` holds only the scripts since 2027-01-01, not the full structure; the user ran `add-equipment.sql` and then `add-kinds.sql` that day. **Pending:** `timed-to-cardio.sql`, which changes four built-ins (jump rope, battle ropes, high knees, jumping jacks) from `time` to `cardio`; the code works with or without it. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
 
 Every column is `not null` except `exercises.user_id`.
 
@@ -141,6 +142,7 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Records** are worked out from `completed`, never stored, so editing or deleting a set updates them. A set is a record if it beats every earlier completed set of that exercise on any of the metrics from `metricsFor`: weight or estimated one-rep max (Epley), or reps when no weight was ever used; longest time; longest distance; or heaviest or longest carry. Cardio also counts a faster time at one of `DISTANCES` (a set from 0.5% under to 5% over it, using its actual time). Overall pace is shown but never marks a record, as any sprint would win. The first day of an exercise never counts.
 - **Exercises are referenced by ID**, so renaming is safe. One with logged sets, ticked or not, can't be deleted.
 - **Templates** store exercises, sets, reps, time and distance, never weights. Items from before kinds have no `seconds` or `distance`; `fitKind` fills the gaps. Saving writes one item per set, in order, and editing does the same with each exercise's sets kept together; loading still honours `sets` > 1 from older templates. Loading adds unticked sets, with weights from the last completed set (same reps preferred, otherwise any, otherwise 0), and skips exercises that no longer exist.
+- **Week summary:** weeks run Monday to Sunday and count `completed` only. Sets whose `kindOf` is `cardio` are cardio, and everything else, including holds and carries, is strength. Distances are totalled per exercise, never across them.
 - **Muscle map:** each set gives 1 to primary muscles and 0.5 to secondary ones, over the selected day or the 7 days ending on it. Full colour is reached at 6 (day) or 14 (week).
 - **Backups** contain sets and custom exercises, matched by exercise name, equipment and whether it's built-in, because IDs can differ. In older backups without equipment, a name means the custom exercise in that backup, otherwise the built-in (`Barbell` first, then `None`). Templates and units are not included. Older backups have no `kind`, `seconds` or `distance`. Import replaces existing data, adding the new data before deleting the old, so a failure partway can leave duplicates but shouldn't lose sets. Backups without `done` import as ticked. Sets are listed in order, with `createdAt`; older backups without it get the import time.
 

@@ -2,6 +2,7 @@ import { label } from './exercises'
 import { groupBy, readable } from './format'
 import type { Units } from './format'
 import { describe } from './measures'
+import WeekSummary from './WeekSummary'
 import type { SavedExercise, WorkoutSet } from './db'
 
 type Props = {
@@ -18,6 +19,7 @@ export default function History({ completed, exercises, units, onOpen }: Props) 
     <>
       <h1>History</h1>
       {days.length === 0 && <p className="card muted">Your workouts will show here once you tick some sets.</p>}
+      {days.length > 0 && <WeekSummary completed={completed} exercises={exercises} units={units} />}
       {days.map(([date, sets]) => (
         <section key={date} className="card">
           <h2 className="heading">

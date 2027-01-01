@@ -10,23 +10,11 @@ import Workout from './Workout'
 import { supabase } from './supabaseClient'
 import Backup from './Backup'
 import { label } from './exercises'
+import { shiftDay, toDay } from './format'
 import type { Units } from './format'
 import type { Exercise } from './exercises'
 import * as db from './db'
 import type { SavedExercise, WorkoutSet } from './db'
-
-// Turn a date into text like 2026-12-31, using your local time
-function toDay(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-// The day before (-1) or after (1). Starting at noon avoids clock-change problems
-function shiftDay(day: string, by: -1 | 1) {
-  const d = new Date(`${day}T12:00:00`)
-  d.setDate(d.getDate() + by)
-  return toDay(d)
-}
 
 const PAGES = ['Workout', 'History', 'Exercises', 'Settings']
 

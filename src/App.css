@@ -101,6 +101,10 @@ h3 .move { margin-left: auto; }
 .link { color: inherit; text-decoration-color: var(--muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .link:hover { color: var(--highlight); }
 
+.heading .move { margin-left: auto; }
+.heading .move button { margin-left: 0; }
+.week-cardio { margin-top: 16px; }
+
 /* Exercise progress */
 .page-title { margin-top: 16px; }
 .stats { display: flex; flex-wrap: wrap; gap: 20px 48px; }
