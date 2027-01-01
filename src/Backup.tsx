@@ -1,18 +1,27 @@
 import type { ChangeEvent } from 'react'
 import * as db from './db'
-import type { WorkoutSet } from './db'
+import type { SavedExercise, WorkoutSet } from './db'
 import type { Exercise } from './exercises'
 
 type Props = {
   sets: WorkoutSet[]
-  exercises: Exercise[]
+  exercises: SavedExercise[]
   busy: boolean
   change: (action: () => Promise<void>) => Promise<void>
 }
 
 export default function Backup({ sets, exercises, busy, change }: Props) {
   function exportData() {
-    const file = new Blob([JSON.stringify({ sets, exercises }, null, 2)], { type: 'application/json' })
+    // Backups use exercise names, so they still work if IDs change
+    const backup = {
+      sets: sets.map((s) => ({
+        date: s.date, reps: s.reps, weight: s.weight,
+        exercise: exercises.find((e) => e.id === s.exerciseId)?.name,
+      })),
+      exercises: exercises.filter((e) => !e.isDefault)
+        .map(({ name, primary, secondary }) => ({ name, primary, secondary })),
+    }
+    const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
     const link = document.createElement('a')
     link.href = URL.createObjectURL(file)
     link.download = 'lift-log-backup.json'
@@ -31,10 +40,15 @@ export default function Backup({ sets, exercises, busy, change }: Props) {
         await change(async () => {
           // Add the backup first and remove old data after, so a failure loses nothing
           await db.saveExercises(data.exercises)
-          await db.addSets(data.sets)
+          const saved = await db.getExercises()
+          await db.addSets(data.sets.map((s: { date: string; exercise: string; reps: number; weight: number }) => {
+            const match = saved.find((e) => e.name === s.exercise)
+            if (!match) throw new Error(`Unknown exercise in backup: ${s.exercise}`)
+            return { date: s.date, reps: s.reps, weight: s.weight, exerciseId: match.id }
+          }))
           await db.deleteSets(sets.map((s) => s.id))
           const keep = new Set(data.exercises.map((e: Exercise) => e.name))
-          for (const e of exercises) if (!keep.has(e.name)) await db.deleteExercise(e.name)
+          for (const e of exercises) if (!e.isDefault && !keep.has(e.name)) await db.deleteExercise(e.id)
         })
       }
     } catch {

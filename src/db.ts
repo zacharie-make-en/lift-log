@@ -2,7 +2,8 @@
 import { supabase } from './supabaseClient'
 import type { Exercise } from './exercises'
 
-export type WorkoutSet = { id: string; createdAt: string; date: string; exercise: string; reps: number; weight: number }
+export type WorkoutSet = { id: string; createdAt: string; date: string; exerciseId: string; reps: number; weight: number }
+export type SavedExercise = Exercise & { id: string; isDefault: boolean }
 export type NewSet = Omit<WorkoutSet, 'id' | 'createdAt'>
 
 function check(error: { message: string } | null) {
@@ -18,7 +19,7 @@ export async function getSets(): Promise<WorkoutSet[]> {
     check(error)
     if (!data || data.length === 0) return all
     all.push(...data.map((r) => ({
-      id: r.id, createdAt: r.created_at, date: r.date, exercise: r.exercise,
+      id: r.id, createdAt: r.created_at, date: r.date, exerciseId: r.exercise_id,
       reps: r.reps, weight: Number(r.weight_kg),
     })))
   }
@@ -28,7 +29,7 @@ export async function addSets(sets: NewSet[]) {
   if (sets.length === 0) return
   const now = Date.now()
   const rows = sets.map((s, i) => ({
-    date: s.date, exercise: s.exercise, reps: s.reps, weight_kg: s.weight,
+    date: s.date, exercise_id: s.exerciseId, reps: s.reps, weight_kg: s.weight,
     created_at: new Date(now + i).toISOString(), // keeps sets in the order you added them
   }))
   check((await supabase.from('sets').insert(rows)).error)
@@ -40,10 +41,10 @@ export async function deleteSets(ids: string[]) {
   }
 }
 
-export async function getExercises(): Promise<Exercise[]> {
+export async function getExercises(): Promise<SavedExercise[]> {
   const { data, error } = await supabase.from('exercises').select('*').order('name')
   check(error)
-  return (data ?? []).map((r) => ({ name: r.name, primary: r.primary_muscles, secondary: r.secondary_muscles }))
+  return (data ?? []).map((r) => ({ id: r.id, isDefault: r.user_id === null, name: r.name, primary: r.primary_muscles, secondary: r.secondary_muscles }))
 }
 
 const toRow = (e: Exercise) => ({ name: e.name, primary_muscles: e.primary, secondary_muscles: e.secondary })
@@ -53,11 +54,10 @@ export async function saveExercises(list: Exercise[]) {
   check((await supabase.from('exercises').upsert(list.map(toRow), { onConflict: 'user_id,name' })).error)
 }
 
-export async function updateExercise(oldName: string, e: Exercise) {
-  check((await supabase.from('exercises').update(toRow(e)).eq('name', oldName)).error)
-  check((await supabase.from('sets').update({ exercise: e.name }).eq('exercise', oldName)).error)
+export async function updateExercise(id: string, e: Exercise) {
+  check((await supabase.from('exercises').update(toRow(e)).eq('id', id)).error)
 }
 
-export async function deleteExercise(name: string) {
-  check((await supabase.from('exercises').delete().eq('name', name)).error)
+export async function deleteExercise(id: string) {
+  check((await supabase.from('exercises').delete().eq('id', id)).error)
 }

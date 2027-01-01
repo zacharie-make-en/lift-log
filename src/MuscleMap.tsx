@@ -61,7 +61,7 @@ function Figure({ shapes, score, top }: { shapes: Shapes; score: Partial<Record<
   )
 }
 
-type Props = { sets: { date: string; exercise: string }[]; exercises: Exercise[]; date: string }
+type Props = { sets: { date: string; exerciseId: string }[]; exercises: (Exercise & { id: string })[]; date: string }
 
 export default function MuscleMap({ sets, exercises, date }: Props) {
   const [days, setDays] = useState(1)
@@ -73,7 +73,7 @@ export default function MuscleMap({ sets, exercises, date }: Props) {
 
   const score: Partial<Record<Muscle, number>> = {}
   for (const set of sets.filter((s) => s.date >= first && s.date <= date)) {
-    const exercise = exercises.find((e) => e.name === set.exercise)
+    const exercise = exercises.find((e) => e.id === set.exerciseId)
     exercise?.primary.forEach((m) => (score[m] = (score[m] ?? 0) + 1))
     exercise?.secondary.forEach((m) => (score[m] = (score[m] ?? 0) + 0.5))
   }

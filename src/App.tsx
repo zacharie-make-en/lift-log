@@ -3,10 +3,9 @@ import './App.css'
 import ExerciseForm from './ExerciseForm'
 import MuscleMap from './MuscleMap'
 import Backup from './Backup'
-import { DEFAULT_EXERCISES } from './exercises'
 import type { Exercise } from './exercises'
 import * as db from './db'
-import type { WorkoutSet } from './db'
+import type { SavedExercise, WorkoutSet } from './db'
 
 // Turn a date into text like 2026-12-31, using your local time
 function toDay(d: Date) {
@@ -24,17 +23,17 @@ const toKg = (value: number, unit: Unit) => (unit === 'lb' ? value / LB_PER_KG :
 export default function App() {
   const [sets, setSets] = useState<WorkoutSet[]>([])
   const [date, setDate] = useState(() => toDay(new Date()))
-  const [custom, setCustom] = useState<Exercise[]>([])
+  const [exercises, setExercises] = useState<SavedExercise[]>([])
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
-  const exercises = [...DEFAULT_EXERCISES, ...custom]
-  const [exercise, setExercise] = useState(DEFAULT_EXERCISES[0].name)
+  const custom = exercises.filter((e) => !e.isDefault)
+  const [exercise, setExercise] = useState('') // the selected exercise's id
   const [unit, setUnit] = useState<Unit>(() => (localStorage.getItem('unit') === 'lb' ? 'lb' : 'kg'))
 
   // The newest set of an exercise: latest workout date, then latest added
-  const lastSet = (name: string) =>
+  const lastSet = (id: string) =>
     sets
-      .filter((s) => s.exercise === name)
+      .filter((s) => s.exerciseId === id)
       .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
       .at(-1)
 
@@ -43,9 +42,9 @@ export default function App() {
 
   const [count, setCount] = useState('1')
 
-  function pickExercise(name: string) {
-    setExercise(name)
-    const last = lastSet(name)
+  function pickExercise(id: string) {
+    setExercise(id)
+    const last = lastSet(id)
     if (last) {
       setReps(String(last.reps))
       setWeight(String(fromKg(last.weight, unit)))
@@ -61,10 +60,12 @@ export default function App() {
     Promise.all([db.getSets(), db.getExercises()])
       .then(([loadedSets, loadedExercises]) => {
         setSets(loadedSets)
-        setCustom(loadedExercises)
+        setExercises(loadedExercises)
+        const first = loadedExercises.find((e) => e.name === 'Bench press') ?? loadedExercises[0]
+        setExercise(first?.id ?? '')
         // Fill the boxes with your last numbers for the selected exercise
         const last = loadedSets
-          .filter((s) => s.exercise === DEFAULT_EXERCISES[0].name)
+          .filter((s) => s.exerciseId === first?.id)
           .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
           .at(-1)
         if (last) {
@@ -93,7 +94,7 @@ export default function App() {
     }
     try {
       setSets(await db.getSets())
-      setCustom(await db.getExercises())
+      setExercises(await db.getExercises())
     } catch {
       alert('Could not reload. Refresh the page.')
     }
@@ -102,7 +103,7 @@ export default function App() {
 
   function addSet(event: { preventDefault(): void }) {
     event.preventDefault()
-    const newSet = { date, exercise, reps: Number(reps), weight: toKg(Number(weight), unit) }
+    const newSet = { date, exerciseId: exercise, reps: Number(reps), weight: toKg(Number(weight), unit) }
     change(() => db.addSets(Array.from({ length: Number(count) }, () => newSet)))
   }
 
@@ -118,33 +119,38 @@ export default function App() {
 
   function saveExercise(saved: Exercise) {
     const taken = exercises.some(
-      (e) => e.name !== editing && e.name.toLowerCase() === saved.name.toLowerCase())
+      (e) => e.id !== editing && e.name.toLowerCase() === saved.name.toLowerCase())
     if (taken) {
       alert('That exercise already exists.')
       return false
     }
-    const oldName = editing
-    if (oldName) {
-      if (exercise === oldName) setExercise(saved.name)
+    const id = editing
+    if (id) {
       setEditing(null)
-      change(() => db.updateExercise(oldName, saved))
+      change(() => db.updateExercise(id, saved))
     } else {
-      setExercise(saved.name)
-      change(() => db.saveExercises([saved]))
+      change(async () => {
+        await db.saveExercises([saved])
+        const added = (await db.getExercises()).find((e) => e.name === saved.name)
+        if (added) setExercise(added.id)
+      })
     }
     return true
   }
 
-  function deleteExercise(name: string) {
-    const count = sets.filter((s) => s.exercise === name).length
+  const nameOf = (id: string) => exercises.find((e) => e.id === id)?.name ?? ''
+
+  function deleteExercise(id: string) {
+    const name = nameOf(id)
+    const count = sets.filter((s) => s.exerciseId === id).length
     if (count > 0) {
       alert(`You can't delete ${name} because you've logged ${count} set(s) with it.`)
       return
     }
     if (!window.confirm(`Delete ${name}?`)) return
-    change(() => db.deleteExercise(name))
-    if (exercise === name) setExercise(DEFAULT_EXERCISES[0].name)
-    if (editing === name) setEditing(null)
+    change(() => db.deleteExercise(id))
+    if (exercise === id) setExercise(exercises.find((e) => e.isDefault)?.id ?? '')
+    if (editing === id) setEditing(null)
   }
 
   if (!ready) return <p>Loading your workouts...</p>
@@ -171,7 +177,7 @@ export default function App() {
           Exercise
           <select value={exercise} onChange={(e) => pickExercise(e.target.value)}>
             {exercises.map((e) => (
-              <option key={e.name}>{e.name}</option>
+              <option key={e.id} value={e.id}>{e.name}</option>
             ))}
           </select>
         </label>
@@ -193,7 +199,7 @@ export default function App() {
       <ul>
         {daySets.map((s) => (
           <li key={s.id}>
-            {s.exercise}: {s.reps} reps at {fromKg(s.weight, unit)} {unit}
+            {nameOf(s.exerciseId)}: {s.reps} reps at {fromKg(s.weight, unit)} {unit}
             <button onClick={() => removeSet(s.id)}>Remove</button>
           </li>
         ))}
@@ -210,7 +216,7 @@ export default function App() {
             return (
               <li key={d}>
                 <button onClick={() => setDate(d)}>{d}</button>{' '}
-                {done.length} sets: {[...new Set(done.map((s) => s.exercise))].join(', ')}
+                {done.length} sets: {[...new Set(done.map((s) => nameOf(s.exerciseId)))].join(', ')}
               </li>
             )
           })}
@@ -222,10 +228,10 @@ export default function App() {
         {custom.length === 0 && <p>Exercises you add will show here.</p>}
         <ul>
           {custom.map((e) => (
-            <li key={e.name}>
+            <li key={e.id}>
               {e.name}
-              <button onClick={() => setEditing(e.name)}>Edit</button>
-              <button onClick={() => deleteExercise(e.name)}>Delete</button>
+              <button onClick={() => setEditing(e.id)}>Edit</button>
+              <button onClick={() => deleteExercise(e.id)}>Delete</button>
             </li>
           ))}
         </ul>
@@ -233,12 +239,12 @@ export default function App() {
 
       <ExerciseForm
         key={editing ?? 'new'}
-        editing={custom.find((e) => e.name === editing)}
+        editing={custom.find((e) => e.id === editing)}
         onSave={saveExercise}
         onCancel={() => setEditing(null)}
       />
 
-      <Backup sets={sets} exercises={custom} busy={busy} change={change} />
+      <Backup sets={sets} exercises={exercises} busy={busy} change={change} />
     </main>
   )
 }
