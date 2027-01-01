@@ -58,6 +58,8 @@ export default function App() {
   const [weight, setWeight] = useState(() =>
     String(fromKg(lastSet(exercise)?.weight ?? toKg(unit === 'lb' ? 45 : 20, unit), unit)))
 
+  const [count, setCount] = useState('1')
+
   function pickExercise(name: string) {
     setExercise(name)
     const last = lastSet(name)
@@ -88,8 +90,11 @@ export default function App() {
 
   function addSet(event: { preventDefault(): void }) {
     event.preventDefault()
-    const newSet = { id: Date.now(), date, exercise, reps: Number(reps), weight: toKg(Number(weight), unit) }
-    setSets([...sets, newSet])
+    // Make one entry per set, each with its own id
+    const now = Date.now()
+    const newSets = Array.from({ length: Number(count) }, (_, i) => (
+      { id: now + i, date, exercise, reps: Number(reps), weight: toKg(Number(weight), unit) }))
+    setSets([...sets, ...newSets])
   }
 
   function removeSet(id: number) {
@@ -161,6 +166,10 @@ export default function App() {
           </select>
         </label>
         <label>
+          Sets
+          <input type="number" min="1" max="20" required value={count} onChange={(e) => setCount(e.target.value)} />
+        </label>
+        <label>
           Reps
           <input type="number" min="1" required value={reps} onChange={(e) => setReps(e.target.value)} />
         </label>
@@ -168,7 +177,7 @@ export default function App() {
           Weight ({unit})
           <input type="number" min="0" step="any" required value={weight} onChange={(e) => setWeight(e.target.value)} />
         </label>
-        <button>Add set</button>
+        <button>{count === '1' ? 'Add set' : 'Add sets'}</button>
       </form>
 
       <ul>
