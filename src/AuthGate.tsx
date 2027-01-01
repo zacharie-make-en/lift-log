@@ -12,7 +12,9 @@ export default function AuthGate() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
+      // After signing out, drop the #page part of the address
+      if (event === 'SIGNED_OUT') window.history.replaceState(null, '', window.location.pathname)
       setSession(newSession)
       setLoading(false)
     })
@@ -40,17 +42,7 @@ export default function AuthGate() {
 
   if (loading) return <p>Loading...</p>
 
-  if (session) {
-    return (
-      <>
-        <p>
-          Signed in as {session.user.email}{' '}
-          <button onClick={() => supabase.auth.signOut()}>Sign out</button>
-        </p>
-        <App />
-      </>
-    )
-  }
+  if (session) return <App />
 
   return (
     <main>

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import ExerciseForm from './ExerciseForm'
 import MuscleMap from './MuscleMap'
+import Settings from './Settings'
+import { supabase } from './supabaseClient'
 import Backup from './Backup'
 import type { Exercise } from './exercises'
 import * as db from './db'
@@ -14,6 +16,7 @@ function toDay(d: Date) {
 }
 
 type Unit = 'kg' | 'lb'
+const PAGES = ['Workout', 'History', 'Exercises', 'Settings']
 const LB_PER_KG = 2.20462262
 
 // Weights are always saved in kg and only converted for the screen
@@ -65,10 +68,24 @@ export default function App() {
     localStorage.setItem('unit', unit)
   }, [unit])
 
+  // The part of the address after # says which page to show
+  const [hash, setHash] = useState(window.location.hash)
+  useEffect(() => {
+    const update = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  const page = PAGES.find((p) => `#${p.toLowerCase()}` === hash) ?? 'Workout'
+
   // Load your data once, when the app opens
   useEffect(() => {
-    Promise.all([db.getSets(), db.getExercises()])
-      .then(([loadedSets, loadedExercises]) => {
+    Promise.all([db.getSets(), db.getExercises(), supabase.auth.getSession()])
+      .then(([loadedSets, loadedExercises, { data }]) => {
+        // Use the unit saved on your account, if there is one
+        const saved = data.session?.user.user_metadata.unit
+        const loadedUnit: Unit = (saved ?? localStorage.getItem('unit')) === 'lb' ? 'lb' : 'kg'
+        setUnit(loadedUnit)
+        setWeight(loadedUnit === 'lb' ? '45' : '20')
         setSets(loadedSets)
         setExercises(loadedExercises)
         const first = loadedExercises.find((e) => e.name === 'Bench press') ?? loadedExercises[0]
@@ -80,7 +97,7 @@ export default function App() {
           .at(-1)
         if (last) {
           setReps(String(last.reps))
-          setWeight(String(fromKg(last.weight, localStorage.getItem('unit') === 'lb' ? 'lb' : 'kg')))
+          setWeight(String(fromKg(last.weight, loadedUnit)))
         }
         setReady(true)
       })
@@ -92,6 +109,9 @@ export default function App() {
     // Convert what's already typed in the weight box
     if (weight !== '') setWeight(String(fromKg(toKg(Number(weight), unit), next)))
     setUnit(next)
+    supabase.auth.updateUser({ data: { unit: next } }).then(({ error }) => {
+      if (error) alert(`Could not save your unit: ${error.message}`)
+    })
   }
 
   // Make a change in the database, then reload what's on screen
@@ -174,18 +194,19 @@ export default function App() {
   return (
     <main>
       <h1>Lift log</h1>
+      <nav>
+        {PAGES.map((p) => (
+          <a key={p} href={`#${p.toLowerCase()}`} className={p === page ? 'active' : ''}>{p}</a>
+        ))}
+      </nav>
+
+      {page === 'Workout' && (<>
 
       <p>
         <label>
           Workout date
           <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </label>
-      </p>
-
-      <p>
-        Units:{' '}
-        <button className={unit === 'kg' ? 'primary' : ''} onClick={() => changeUnit('kg')}>kg</button>{' '}
-        <button className={unit === 'lb' ? 'primary' : ''} onClick={() => changeUnit('lb')}>lb</button>
       </p>
 
       <form onSubmit={addSet}>
@@ -228,6 +249,9 @@ export default function App() {
 
       <MuscleMap sets={sets} exercises={exercises} date={date} />
 
+      </>)}
+
+      {page === 'History' && (
       <div>
         <h2>History</h2>
         {dates.length === 0 && <p>Your workouts will show here.</p>}
@@ -236,7 +260,7 @@ export default function App() {
             const done = sets.filter((s) => s.date === d)
             return (
               <li key={d}>
-                <button onClick={() => setDate(d)}>{d}</button>{' '}
+                <button onClick={() => { setDate(d); window.location.hash = 'workout' }}>{d}</button>{' '}
                 <ul>
                   {groupSets(done).map(([key, group]) => (
                     <li key={key}>{describe(group)}</li>
@@ -248,6 +272,9 @@ export default function App() {
         </ul>
       </div>
 
+      )}
+
+      {page === 'Exercises' && (<>
       <div>
         <h2>Your exercises</h2>
         {custom.length === 0 && <p>Exercises you add will show here.</p>}
@@ -269,7 +296,12 @@ export default function App() {
         onCancel={() => setEditing(null)}
       />
 
-      <Backup sets={sets} exercises={exercises} busy={busy} change={change} />
+      </>)}
+
+      {page === 'Settings' && (<>
+        <Settings unit={unit} onUnitChange={changeUnit} />
+        <Backup sets={sets} exercises={exercises} busy={busy} change={change} />
+      </>)}
     </main>
   )
 }
