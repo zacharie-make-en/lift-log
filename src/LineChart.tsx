@@ -1,26 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { readable } from './format'
+import { clock } from './measures'
+import type { Metric } from './records'
 
 const HEIGHT = 230
-const LEFT = 44, RIGHT = 14, TOP = 14, BOTTOM = 30
+const LEFT = 50, RIGHT = 14, TOP = 14, BOTTOM = 30
 
 // Round numbers for the left axis that cover every value
-function axis(values: number[]) {
+function axis(values: number[], metric: Metric) {
   const min = Math.min(...values), max = Math.max(...values)
-  // At least 1 apart, as half a rep means nothing
-  const rough = Math.max(1, (max - min || max * 0.1) / 3)
+  const rough = Math.max(metric.minStep, (max - min || max * 0.1) / 3)
   const power = 10 ** Math.floor(Math.log10(rough))
-  const step = [1, 2, 5, 10].map((n) => n * power).find((n) => n >= rough)!
+  // Times go up in steps like 15 seconds or 5 minutes instead
+  const steps = metric.clock ? [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600] : [1, 2, 5, 10].map((n) => n * power)
+  const step = steps.find((n) => n >= rough) ?? Math.ceil(rough / 3600) * 3600
   const first = Math.floor(min / step)
   const last = Math.max(Math.ceil(max / step), first + 1)
   return Array.from({ length: last - first + 1 }, (_, i) => Number(((first + i) * step).toFixed(6)))
 }
 
-type Props = { label: string; unit: string; points: { date: string; value: number }[] }
+type Props = { metric: Metric; points: { date: string; value: number }[] }
 
 // One line over time. Point at it, touch it or use the arrow keys to read each workout
-export default function LineChart({ label, unit, points }: Props) {
+export default function LineChart({ metric, points }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [chosen, setChosen] = useState<number | null>(null) // null means the latest
@@ -33,12 +36,16 @@ export default function LineChart({ label, unit, points }: Props) {
   }, [])
 
   const index = Math.min(chosen ?? points.length - 1, points.length - 1)
-  const ticks = axis(points.map((p) => p.value))
+  const ticks = axis(points.map((p) => p.value), metric)
   const times = points.map((p) => Date.parse(p.date))
   const start = times[0], span = times[times.length - 1] - start
   const x = (i: number) => (span === 0 ? (LEFT + width - RIGHT) / 2 : LEFT + ((times[i] - start) / span) * (width - LEFT - RIGHT))
-  const y = (value: number) =>
-    HEIGHT - BOTTOM - ((value - ticks[0]) / (ticks[ticks.length - 1] - ticks[0])) * (HEIGHT - TOP - BOTTOM)
+  // Better is always up, so a faster pace is higher
+  const y = (value: number) => {
+    const part = (value - ticks[0]) / (ticks[ticks.length - 1] - ticks[0])
+    return HEIGHT - BOTTOM - (metric.lower ? 1 - part : part) * (HEIGHT - TOP - BOTTOM)
+  }
+  const text = (value: number) => (metric.clock ? clock(value) : String(value))
 
   function choose(event: PointerEvent<SVGSVGElement>) {
     const at = event.clientX - event.currentTarget.getBoundingClientRect().left
@@ -58,15 +65,15 @@ export default function LineChart({ label, unit, points }: Props) {
 
   return (
     <div ref={box} className="chart">
-      <p aria-live="polite"><strong>{points[index].value} {unit}</strong> <span className="muted">{readable(points[index].date)}</span></p>
+      <p aria-live="polite"><strong>{text(points[index].value)} {metric.unit}</strong> <span className="muted">{readable(points[index].date)}</span></p>
       {width > 0 && (
         <svg width={width} height={HEIGHT} role="img" tabIndex={0}
-          aria-label={`${label} over ${points.length} workouts. Use the left and right arrow keys to read each one.`}
+          aria-label={`${metric.name} over ${points.length} workouts. Use the left and right arrow keys to read each one.`}
           onPointerDown={choose} onPointerMove={choose} onKeyDown={onKeyDown}>
           {ticks.map((t) => (
             <g key={t}>
               <line className="grid" x1={LEFT} x2={width - RIGHT} y1={y(t)} y2={y(t)} />
-              <text x={LEFT - 8} y={y(t) + 4} textAnchor="end">{t}</text>
+              <text x={LEFT - 8} y={y(t) + 4} textAnchor="end">{text(t)}</text>
             </g>
           ))}
           <text x={span === 0 ? x(0) : LEFT} y={HEIGHT - 8} textAnchor={span === 0 ? 'middle' : 'start'}>{shortDate(points[0].date)}</text>

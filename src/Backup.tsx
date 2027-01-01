@@ -4,10 +4,10 @@ import { label } from './exercises'
 import type { SavedExercise, WorkoutSet } from './db'
 import type { Equipment, Exercise } from './exercises'
 
-// A set in a backup file. Older backups have no equipment, builtIn, done or createdAt
+// A set in a backup file. Older backups have no equipment, builtIn, done, createdAt, seconds or distance
 type BackupSet = {
   date: string; exercise: string; equipment?: Equipment; builtIn?: boolean
-  reps: number; weight: number; done?: boolean; createdAt?: string
+  reps: number; weight: number; seconds?: number; distance?: number; done?: boolean; createdAt?: string
 }
 
 // Find a backup set's exercise. Before equipment existed, a name meant your own exercise
@@ -34,12 +34,12 @@ export default function Backup({ sets, exercises, busy, change }: Props) {
       sets: sets.map((s) => {
         const e = exercises.find((e) => e.id === s.exerciseId)
         return {
-          date: s.date, reps: s.reps, weight: s.weight, done: s.done, createdAt: s.createdAt,
+          date: s.date, reps: s.reps, weight: s.weight, seconds: s.seconds, distance: s.distance, done: s.done, createdAt: s.createdAt,
           exercise: e?.name, equipment: e?.equipment, builtIn: e?.isDefault,
         }
       }),
       exercises: exercises.filter((e) => !e.isDefault)
-        .map(({ name, equipment, primary, secondary }) => ({ name, equipment, primary, secondary })),
+        .map(({ name, equipment, kind, primary, secondary }) => ({ name, equipment, kind, primary, secondary })),
     }
     const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
     const link = document.createElement('a')
@@ -59,13 +59,17 @@ export default function Backup({ sets, exercises, busy, change }: Props) {
       if (window.confirm('Replace everything in your account with this backup?')) {
         await change(async () => {
           // Add the backup first and remove old data after, so a failure loses nothing
-          const custom: Exercise[] = data.exercises.map((e: Exercise) => ({ ...e, equipment: e.equipment ?? 'None' }))
+          const custom: Exercise[] = data.exercises.map((e: Exercise) => (
+            { ...e, equipment: e.equipment ?? 'None', kind: e.kind ?? 'reps' }))
           await db.saveExercises(custom)
           const saved = await db.getExercises()
           await db.addSets(data.sets.map((s: BackupSet) => {
             const match = findExercise(saved, custom, s)
             if (!match) throw new Error(`Unknown exercise in backup: ${s.exercise}`)
-            return { date: s.date, reps: s.reps, weight: s.weight, done: s.done ?? true, createdAt: s.createdAt, exerciseId: match.id }
+            return {
+              date: s.date, reps: s.reps, weight: s.weight, seconds: s.seconds ?? 0, distance: s.distance ?? 0,
+              done: s.done ?? true, createdAt: s.createdAt, exerciseId: match.id,
+            }
           }), 1) // the backup lists sets in order, so numbering them in sequence keeps it
           await db.deleteSets(sets.map((s) => s.id))
           const keep = new Set(custom.map(label))

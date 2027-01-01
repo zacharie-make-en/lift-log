@@ -10,6 +10,7 @@ import Workout from './Workout'
 import { supabase } from './supabaseClient'
 import Backup from './Backup'
 import { label } from './exercises'
+import type { Units } from './format'
 import type { Exercise } from './exercises'
 import * as db from './db'
 import type { SavedExercise, WorkoutSet } from './db'
@@ -27,7 +28,6 @@ function shiftDay(day: string, by: -1 | 1) {
   return toDay(d)
 }
 
-type Unit = 'kg' | 'lb'
 const PAGES = ['Workout', 'History', 'Exercises', 'Settings']
 
 export default function App() {
@@ -36,13 +36,17 @@ export default function App() {
   const [exercises, setExercises] = useState<SavedExercise[]>([])
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [unit, setUnit] = useState<Unit>(() => (localStorage.getItem('unit') === 'lb' ? 'lb' : 'kg'))
+  const [units, setUnits] = useState<Units>(() => ({
+    weight: localStorage.getItem('unit') === 'lb' ? 'lb' : 'kg',
+    distance: localStorage.getItem('distanceUnit') === 'mi' ? 'mi' : 'km',
+  }))
   // Only ticked sets count for history, the muscle map and "last time"
   const completed = sets.filter((s) => s.done)
 
   useEffect(() => {
-    localStorage.setItem('unit', unit)
-  }, [unit])
+    localStorage.setItem('unit', units.weight)
+    localStorage.setItem('distanceUnit', units.distance)
+  }, [units])
 
   // Keep the chosen day when you refresh. Today isn't stored, so a tab left
   // open overnight moves on to the new day.
@@ -66,8 +70,11 @@ export default function App() {
   useEffect(() => {
     Promise.all([db.getSets(), db.getExercises(), supabase.auth.getSession()])
       .then(([loadedSets, loadedExercises, { data }]) => {
-        const saved = data.session?.user.user_metadata.unit
-        if (saved === 'kg' || saved === 'lb') setUnit(saved)
+        const { unit, distanceUnit } = data.session?.user.user_metadata ?? {}
+        setUnits((current) => ({
+          weight: unit === 'kg' || unit === 'lb' ? unit : current.weight,
+          distance: distanceUnit === 'km' || distanceUnit === 'mi' ? distanceUnit : current.distance,
+        }))
         setSets(loadedSets)
         setExercises(loadedExercises)
         setReady(true)
@@ -75,11 +82,10 @@ export default function App() {
       .catch((error) => alert(`Could not load your data: ${error.message}`))
   }, [])
 
-  function changeUnit(next: Unit) {
-    if (next === unit) return
-    setUnit(next)
-    supabase.auth.updateUser({ data: { unit: next } }).then(({ error }) => {
-      if (error) alert(`Could not save your unit: ${error.message}`)
+  function changeUnits(next: Units) {
+    setUnits(next)
+    supabase.auth.updateUser({ data: { unit: next.weight, distanceUnit: next.distance } }).then(({ error }) => {
+      if (error) alert(`Could not save your units: ${error.message}`)
     })
   }
 
@@ -197,13 +203,13 @@ export default function App() {
           <button aria-label="Next day" onClick={() => setDate(shiftDay(date, 1))}>›</button>
           <button onClick={() => setDate(toDay(new Date()))}>Today</button>
           <Templates
-            exercises={exercises} daySets={daySets} lastSet={lastSet} busy={busy}
+            exercises={exercises} daySets={daySets} lastSet={lastSet} units={units} busy={busy}
             onLoad={(rows) => change(() => db.addSets(rows.map((r) => ({ ...r, date, done: false })), nextPosition))}
           />
         </div>
         <div className="columns">
         <Workout
-          date={date} exercises={exercises} daySets={daySets} completed={completed} lastSet={lastSet} unit={unit} busy={busy}
+          date={date} exercises={exercises} daySets={daySets} completed={completed} lastSet={lastSet} units={units} busy={busy}
           onAdd={(row) => change(() => db.addSets([{ ...row, date, done: false }], nextPosition))}
           onUpdate={updateSet}
           onReorder={reorderSets}
@@ -214,13 +220,13 @@ export default function App() {
       </>)}
 
       {page === 'History' && (
-        <History completed={completed} exercises={exercises} unit={unit}
+        <History completed={completed} exercises={exercises} units={units}
           onOpen={openDay} />
       )}
 
       {page === 'Progress' && (
         <Progress key={exerciseId} exercise={exercises.find((e) => e.id === exerciseId)} completed={completed}
-          unit={unit} onOpen={openDay} />
+          units={units} onOpen={openDay} />
       )}
 
       {page === 'Exercises' && (
@@ -229,7 +235,7 @@ export default function App() {
       )}
 
       {page === 'Settings' && (<>
-        <Settings unit={unit} onUnitChange={changeUnit} />
+        <Settings units={units} onUnitsChange={changeUnits} />
         <Backup sets={sets} exercises={exercises} busy={busy} change={change} />
       </>)}
     </main>

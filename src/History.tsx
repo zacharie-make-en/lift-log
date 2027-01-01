@@ -1,16 +1,17 @@
 import { label } from './exercises'
-import { describe, groupBy, readable } from './format'
-import type { Unit } from './format'
+import { groupBy, readable } from './format'
+import type { Units } from './format'
+import { describe } from './measures'
 import type { SavedExercise, WorkoutSet } from './db'
 
 type Props = {
   completed: WorkoutSet[]
   exercises: SavedExercise[]
-  unit: Unit
+  units: Units
   onOpen: (date: string) => void
 }
 
-export default function History({ completed, exercises, unit, onOpen }: Props) {
+export default function History({ completed, exercises, units, onOpen }: Props) {
   const days = groupBy(completed, (s) => s.date).sort(([a], [b]) => b.localeCompare(a))
 
   return (
@@ -30,7 +31,7 @@ export default function History({ completed, exercises, unit, onOpen }: Props) {
               return (
                 <li key={id}>
                   <span>{exercise && <a className="link" href={`#exercise/${id}`}>{label(exercise)}</a>}</span>
-                  <span className="muted detail">{describe(rows, unit)}</span>
+                  <span className="muted detail">{describe(rows, exercise?.kind ?? 'reps', units)}</span>
                 </li>
               )
             })}

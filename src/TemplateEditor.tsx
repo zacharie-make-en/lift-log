@@ -1,49 +1,56 @@
 import { useState } from 'react'
 import ExercisePicker from './ExercisePicker'
+import FieldInput from './FieldInput'
 import MoveButtons from './MoveButtons'
 import { label } from './exercises'
+import type { Units } from './format'
+import { FIELDS, firstValues, fitKind, title as fieldTitle } from './measures'
+import type { Values } from './measures'
 import { move } from './move'
 import type { SavedExercise } from './db'
 import type { Item, Template } from './Templates'
 
-// One exercise and the reps of each of its sets, kept as text while you type
-type Group = { exerciseId: string; reps: string[] }
+// One exercise and what is planned for each of its sets.
+// The key keeps each row's boxes with it when rows are moved or removed.
+type Row = { key: number; values: Values }
+type Group = { exerciseId: string; rows: Row[] }
 
-function toGroups(items: Item[]): Group[] {
-  const groups = new Map<string, string[]>()
+let lastKey = 0
+const newRow = (values: Values): Row => ({ key: ++lastKey, values })
+
+function toGroups(items: Item[], exercises: SavedExercise[], units: Units): Group[] {
+  const groups = new Map<string, Row[]>()
   for (const item of items) {
-    const reps = Array.from({ length: item.sets }, () => String(item.reps))
-    groups.set(item.exerciseId, [...(groups.get(item.exerciseId) ?? []), ...reps])
+    const kind = exercises.find((e) => e.id === item.exerciseId)?.kind ?? 'reps'
+    const rows = Array.from({ length: item.sets }, () => newRow(fitKind(item, kind, units)))
+    groups.set(item.exerciseId, [...(groups.get(item.exerciseId) ?? []), ...rows])
   }
-  return [...groups].map(([exerciseId, reps]) => ({ exerciseId, reps }))
+  return [...groups].map(([exerciseId, rows]) => ({ exerciseId, rows }))
 }
 
 type Props = {
   template: Template
   exercises: SavedExercise[]
+  units: Units
   onSave: (name: string, items: Item[]) => Promise<void>
   onCancel: () => void
 }
 
 // Nothing is saved until you press Save changes
-export default function TemplateEditor({ template, exercises, onSave, onCancel }: Props) {
+export default function TemplateEditor({ template, exercises, units, onSave, onCancel }: Props) {
   const [name, setName] = useState(template.name)
-  const [groups, setGroups] = useState(() => toGroups(template.items))
+  const [groups, setGroups] = useState(() => toGroups(template.items, exercises, units))
   const [saving, setSaving] = useState(false)
 
   // Change one exercise's sets; an exercise with no sets left is removed
-  const setReps = (index: number, reps: string[]) =>
-    setGroups(groups.map((g, i) => (i === index ? { ...g, reps } : g)).filter((g) => g.reps.length > 0))
+  const setRows = (index: number, rows: Row[]) =>
+    setGroups(groups.map((g, i) => (i === index ? { ...g, rows } : g)).filter((g) => g.rows.length > 0))
 
   async function save() {
-    const items = groups.flatMap((g) => g.reps.map((r) => (
-      { exerciseId: g.exerciseId, sets: 1, reps: Number(r) })))
+    const items = groups.flatMap((g) => g.rows.map(({ values }) => (
+      { exerciseId: g.exerciseId, sets: 1, reps: values.reps, seconds: values.seconds, distance: values.distance })))
     if (!name.trim() || items.length === 0) {
       alert('Add a name and at least one exercise.')
-      return
-    }
-    if (items.some((item) => !Number.isInteger(item.reps) || item.reps < 1)) {
-      alert('Reps must be whole numbers of 1 or more.')
       return
     }
     setSaving(true)
@@ -61,40 +68,48 @@ export default function TemplateEditor({ template, exercises, onSave, onCancel }
       {groups.map((group, g) => {
         const exercise = exercises.find((e) => e.id === group.exerciseId)
         const title = exercise ? label(exercise) : 'Deleted exercise'
+        const kind = exercise?.kind ?? 'reps'
+        const fields = FIELDS[kind].filter((f) => f !== 'weight') // templates never hold weights
         return (
           <div key={group.exerciseId}>
             <h3>
               <span className="title">{title}</span>
               <MoveButtons label={title} first={g === 0} last={g === groups.length - 1} busy={saving}
                 onMove={(by) => setGroups(move(groups, g, by))} />
-              <button type="button" className="icon danger" aria-label={`Remove ${title}`} onClick={() => setReps(g, [])}>✕</button>
+              <button type="button" className="icon danger" aria-label={`Remove ${title}`} onClick={() => setRows(g, [])}>✕</button>
             </h3>
-            <table>
+            <table className="sets">
               <thead>
-                <tr><th>Set</th><th>Reps</th><th>Order</th><th>Remove</th></tr>
+                <tr><th>Set</th>{fields.map((f) => <th key={f}>{fieldTitle(f, kind, units)}</th>)}<th aria-label="Order and remove" /></tr>
               </thead>
               <tbody>
-                {group.reps.map((reps, i) => (
-                  <tr key={i}>
+                {group.rows.map((row, i) => (
+                  <tr key={row.key}>
                     <td>{i + 1}</td>
-                    <td><input type="number" min="1" inputMode="numeric" aria-label="Reps" value={reps}
-                      onChange={(e) => setReps(g, group.reps.map((r, n) => (n === i ? e.target.value : r)))} /></td>
-                    <td><MoveButtons label={`set ${i + 1}`} first={i === 0} last={i === group.reps.length - 1}
-                      busy={saving} onMove={(by) => setReps(g, move(group.reps, i, by))} /></td>
-                    <td><button type="button" className="icon danger" aria-label="Remove set"
-                      onClick={() => setReps(g, group.reps.filter((_, n) => n !== i))}>✕</button></td>
+                    {fields.map((f) => (
+                      <td key={f}><FieldInput field={f} kind={kind} units={units} value={row.values[f]}
+                        onChange={(value) => setRows(g, group.rows.map((r) => (
+                          r === row ? { ...r, values: { ...r.values, [f]: value } } : r)))} /></td>
+                    ))}
+                    <td className="tools"><MoveButtons label={`set ${i + 1}`} first={i === 0} last={i === group.rows.length - 1}
+                      busy={saving} onMove={(by) => setRows(g, move(group.rows, i, by))} />
+                      <button type="button" className="icon danger" aria-label="Remove set"
+                      onClick={() => setRows(g, group.rows.filter((r) => r !== row))}>✕</button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <button type="button" onClick={() => setReps(g, [...group.reps, group.reps[group.reps.length - 1]])}>
+            <button type="button" onClick={() => setRows(g, [...group.rows, newRow(group.rows[group.rows.length - 1].values)])}>
               + Add set
             </button>
           </div>
         )
       })}
       <ExercisePicker exercises={exercises.filter((e) => !groups.some((g) => g.exerciseId === e.id))} busy={saving}
-        onPick={(exerciseId) => setGroups([...groups, { exerciseId, reps: ['8'] }])} />
+        onPick={(exerciseId) => {
+          const kind = exercises.find((e) => e.id === exerciseId)?.kind ?? 'reps'
+          setGroups([...groups, { exerciseId, rows: [newRow(firstValues(kind, units))] }])
+        }} />
       <div className="row">
         <button type="button" className="primary" disabled={saving} onClick={save}>Save changes</button>
         <button type="button" disabled={saving} onClick={onCancel}>Cancel</button>

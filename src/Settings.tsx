@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
+import type { Units } from './format'
 
-type Unit = 'kg' | 'lb'
 const THEMES = ['System', 'Light', 'Dark']
 
-export default function Settings({ unit, onUnitChange }: { unit: Unit; onUnitChange: (unit: Unit) => void }) {
+export default function Settings({ units, onUnitsChange }: { units: Units; onUnitsChange: (units: Units) => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
@@ -63,11 +63,19 @@ export default function Settings({ unit, onUnitChange }: { unit: Unit; onUnitCha
 
       <section className="card">
         <h2>Units</h2>
-        <div className="choice">
-          {(['kg', 'lb'] as const).map((u) => (
-            <button key={u} className={unit === u ? 'primary' : ''} aria-pressed={unit === u}
-              onClick={() => onUnitChange(u)}>{u}</button>
-          ))}
+        <div className="row">
+          <div className="choice" role="group" aria-label="Weight">
+            {(['kg', 'lb'] as const).map((u) => (
+              <button key={u} className={units.weight === u ? 'primary' : ''} aria-pressed={units.weight === u}
+                onClick={() => onUnitsChange({ ...units, weight: u })}>{u}</button>
+            ))}
+          </div>
+          <div className="choice" role="group" aria-label="Distance">
+            {(['km', 'mi'] as const).map((u) => (
+              <button key={u} className={units.distance === u ? 'primary' : ''} aria-pressed={units.distance === u}
+                onClick={() => onUnitsChange({ ...units, distance: u })}>{u}</button>
+            ))}
+          </div>
         </div>
       </section>
     </>

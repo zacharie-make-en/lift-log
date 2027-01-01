@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { EQUIPMENT, MUSCLES } from './exercises'
+import { KINDS } from './measures'
+import type { Kind } from './measures'
 import type { Equipment, Exercise, Muscle } from './exercises'
 
 type Role = 'primary' | 'secondary'
@@ -14,6 +16,7 @@ export default function ExerciseForm({ editing, onSave, onCancel }: Props) {
   // When editing, start with the exercise's current details
   const [name, setName] = useState(editing?.name ?? '')
   const [equipment, setEquipment] = useState<Equipment>(editing?.equipment ?? 'None')
+  const [kind, setKind] = useState<Kind>(editing?.kind ?? 'reps')
   const [roles, setRoles] = useState<Partial<Record<Muscle, Role>>>(() =>
     Object.fromEntries([
       ...(editing?.primary ?? []).map((m) => [m, 'primary']),
@@ -33,9 +36,10 @@ export default function ExerciseForm({ editing, onSave, onCancel }: Props) {
       alert('Add a name and at least one primary muscle.')
       return
     }
-    if (onSave({ name: name.trim(), equipment, primary, secondary })) {
+    if (onSave({ name: name.trim(), equipment, kind, primary, secondary })) {
       setName('')
       setEquipment('None')
+      setKind('reps')
       setRoles({})
     }
   }
@@ -52,6 +56,12 @@ export default function ExerciseForm({ editing, onSave, onCancel }: Props) {
           Equipment
           <select value={equipment} onChange={(e) => setEquipment(e.target.value as Equipment)}>
             {EQUIPMENT.map((q) => <option key={q}>{q}</option>)}
+          </select>
+        </label>
+        <label>
+          What you log
+          <select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+            {Object.entries(KINDS).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
           </select>
         </label>
       </div>

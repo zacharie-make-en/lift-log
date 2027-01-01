@@ -57,7 +57,7 @@ button.icon:hover:enabled { background: var(--control-hover); }
 form { display: flex; gap: 12px; align-items: end; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
 label input, label select { font-size: 16px; color: var(--text); }
-input[type='number'] { width: 100px; }
+input[type='number'], .clock { width: 100px; }
 input[type='file'] { padding: 0; min-height: 0; border: none; background: none; }
 /* On its own because the build drops it from a list shared with other elements */
 ::file-selector-button {
@@ -157,14 +157,14 @@ h3 .move { margin-left: auto; }
   h3 .title { flex: 1; }
   h3 .count { order: 1; flex: 1 0 100%; margin: 0; }
 
-  /* Fixed columns, so weight and reps share whatever width is left */
+  /* Fixed columns, so the boxes share whatever width is left */
   .sets { table-layout: fixed; }
   .sets th, .sets td { padding: 4px 3px; }
-  .sets th { font-size: 12px; white-space: nowrap; }
+  .sets th { font-size: 12px; line-height: 1.3; vertical-align: bottom; }
   .sets th:first-child, .sets td:first-child { width: 20px; }
-  .sets th:nth-child(4) { width: 52px; }
+  .sets .done-column { width: 52px; }
   .sets th:last-child { width: 102px; }
-  .sets input { width: 100%; padding: 6px 8px; }
+  .sets input { width: 100%; max-width: 140px; padding: 6px 8px; }
   .sets .icon { min-width: 32px; padding: 0; }
   .tick { min-width: 50px; padding: 6px; }
 
@@ -178,7 +178,7 @@ h3 .move { margin-left: auto; }
 /* The narrowest phones drop the set number, so weights like 102.5 still fit */
 @media (max-width: 359px) {
   .sets th:first-child, .sets td:first-child { display: none; }
-  .sets th:nth-child(4) { width: 42px; }
+  .sets .done-column { width: 42px; }
   .sets th:last-child { width: 90px; }
   .sets input { padding: 6px 4px; }
   .sets .icon { min-width: 28px; }

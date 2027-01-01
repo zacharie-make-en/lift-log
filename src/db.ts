@@ -1,8 +1,9 @@
 // Everything that talks to the database lives here
 import { supabase } from './supabaseClient'
 import type { Exercise } from './exercises'
+import type { Values } from './measures'
 
-export type WorkoutSet = { id: string; createdAt: string; position: number; date: string; exerciseId: string; reps: number; weight: number; done: boolean }
+export type WorkoutSet = Values & { id: string; createdAt: string; position: number; date: string; exerciseId: string; done: boolean }
 export type SavedExercise = Exercise & { id: string; isDefault: boolean }
 export type NewSet = Omit<WorkoutSet, 'id' | 'createdAt' | 'position'> & { createdAt?: string }
 
@@ -21,24 +22,26 @@ export async function getSets(): Promise<WorkoutSet[]> {
     if (!data || data.length === 0) return all
     all.push(...data.map((r) => ({
       id: r.id, createdAt: r.created_at, position: r.position, date: r.date, exerciseId: r.exercise_id,
-      reps: r.reps, weight: Number(r.weight_kg), done: r.done,
+      reps: r.reps, weight: Number(r.weight_kg), seconds: r.seconds, distance: Number(r.distance_m), done: r.done,
     })))
   }
 }
+
+const toColumns = (v: Values) => ({ reps: v.reps, weight_kg: v.weight, seconds: v.seconds, distance_m: v.distance })
 
 // firstPosition is where the first new set goes in its day; the rest follow it
 export async function addSets(sets: NewSet[], firstPosition: number) {
   if (sets.length === 0) return
   const now = new Date().toISOString()
   const rows = sets.map((s, i) => ({
-    date: s.date, exercise_id: s.exerciseId, reps: s.reps, weight_kg: s.weight, done: s.done,
+    date: s.date, exercise_id: s.exerciseId, ...toColumns(s), done: s.done,
     position: firstPosition + i, created_at: s.createdAt ?? now,
   }))
   check((await supabase.from('sets').insert(rows)).error)
 }
 
-export async function updateSet(id: string, s: { reps: number; weight: number; done: boolean }) {
-  check((await supabase.from('sets').update({ reps: s.reps, weight_kg: s.weight, done: s.done }).eq('id', id)).error)
+export async function updateSet(id: string, s: Values & { done: boolean }) {
+  check((await supabase.from('sets').update({ ...toColumns(s), done: s.done }).eq('id', id)).error)
 }
 
 // Save a new order for one day's sets, numbering them from 1.
@@ -60,10 +63,10 @@ export async function deleteSets(ids: string[]) {
 export async function getExercises(): Promise<SavedExercise[]> {
   const { data, error } = await supabase.from('exercises').select('*').order('name').order('equipment')
   check(error)
-  return (data ?? []).map((r) => ({ id: r.id, isDefault: r.user_id === null, name: r.name, equipment: r.equipment, primary: r.primary_muscles, secondary: r.secondary_muscles }))
+  return (data ?? []).map((r) => ({ id: r.id, isDefault: r.user_id === null, name: r.name, equipment: r.equipment, kind: r.kind, primary: r.primary_muscles, secondary: r.secondary_muscles }))
 }
 
-const toRow = (e: Exercise) => ({ name: e.name, equipment: e.equipment, primary_muscles: e.primary, secondary_muscles: e.secondary })
+const toRow = (e: Exercise) => ({ name: e.name, equipment: e.equipment, kind: e.kind, primary_muscles: e.primary, secondary_muscles: e.secondary })
 
 export async function saveExercises(list: Exercise[]) {
   if (list.length === 0) return

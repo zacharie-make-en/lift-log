@@ -2,21 +2,26 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 import TemplateEditor from './TemplateEditor'
 import type { SavedExercise, WorkoutSet } from './db'
+import type { Units } from './format'
+import { fitKind } from './measures'
+import type { Values } from './measures'
 
-// A template is the plan only: weights come from what you last lifted
-export type Item = { exerciseId: string; sets: number; reps: number }
+// A template is the plan only: weights come from what you last lifted.
+// Templates made before timed and cardio exercises have no seconds or distance.
+export type Item = { exerciseId: string; sets: number; reps: number; seconds?: number; distance?: number }
 export type Template = { id: string; name: string; items: Item[] }
-type Row = { exerciseId: string; reps: number; weight: number }
+type Row = { exerciseId: string } & Values
 
 type Props = {
   exercises: SavedExercise[]
   daySets: WorkoutSet[]
   lastSet: (id: string, reps?: number) => WorkoutSet | undefined
+  units: Units
   busy: boolean
   onLoad: (rows: Row[]) => void
 }
 
-export default function Templates({ exercises, daySets, lastSet, busy, onLoad }: Props) {
+export default function Templates({ exercises, daySets, lastSet, units, busy, onLoad }: Props) {
   const [templates, setTemplates] = useState<Template[]>([])
   const [selected, setSelected] = useState('')
   const [editing, setEditing] = useState(false)
@@ -35,9 +40,9 @@ export default function Templates({ exercises, daySets, lastSet, busy, onLoad }:
   async function saveTemplate() {
     const name = window.prompt('Template name, for example Push day')?.trim()
     if (!name) return
-    // Save each set's exercise and reps, in order
+    // Save each set's exercise, reps, time and distance, in order
     const items: Item[] = daySets.map((s) => (
-      { exerciseId: s.exerciseId, sets: 1, reps: s.reps }))
+      { exerciseId: s.exerciseId, sets: 1, reps: s.reps, seconds: s.seconds, distance: s.distance }))
     const { error } = await supabase.from('templates').insert({ name, items })
     if (error) alert(`Could not save (is the name already used?): ${error.message}`)
     else reload()
@@ -63,19 +68,19 @@ export default function Templates({ exercises, daySets, lastSet, busy, onLoad }:
   // Put every set of the template in today's list, not yet ticked
   function load() {
     if (!template) return
-    onLoad(template.items
-      .filter((item) => exercises.some((e) => e.id === item.exerciseId))
-      .flatMap((item) => Array.from({ length: item.sets }, () => ({
-        exerciseId: item.exerciseId,
-        reps: item.reps,
-        weight: lastSet(item.exerciseId, item.reps)?.weight ?? 0, // 0 if never completed
-      }))))
+    onLoad(template.items.flatMap((item) => {
+      const exercise = exercises.find((e) => e.id === item.exerciseId)
+      if (!exercise) return []
+      const weight = lastSet(item.exerciseId, item.reps)?.weight ?? 0 // 0 if never completed
+      const values = fitKind({ ...item, weight }, exercise.kind, units)
+      return Array.from({ length: item.sets }, () => ({ exerciseId: item.exerciseId, ...values }))
+    }))
     setSelected('')
   }
 
   if (template && editing) {
     return (
-      <TemplateEditor template={template} exercises={exercises}
+      <TemplateEditor template={template} exercises={exercises} units={units}
         onSave={(name, items) => updateTemplate(template, name, items)}
         onCancel={() => setEditing(false)} />
     )

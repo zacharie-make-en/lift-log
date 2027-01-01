@@ -1,6 +1,6 @@
 # Lift log
 
-A strength workout tracker. A website for computers and phones. The user also uses it on their iPhone, in Safari or added to the Home Screen.
+A workout tracker for hybrid training: strength and cardio in one log. A website for computers and phones. The user also uses it on their iPhone, in Safari or added to the Home Screen.
 
 Stack: React 19, Vite, TypeScript, Supabase (auth, and Postgres with Row Level Security). Plain CSS, no router, no state library. The repo is on GitHub.
 
@@ -28,7 +28,7 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 | --- | --- |
 | `main.tsx` | Entry point, renders `AuthGate` |
 | `AuthGate.tsx` | Login and sign-up form; renders `App` once there is a session |
-| `App.tsx` | Holds the main state (sets, exercises, date, unit) and picks the page |
+| `App.tsx` | Holds the main state (sets, exercises, date, units) and picks the page |
 | `ExerciseList.tsx` | Searchable list of custom and built-in exercises, with the form beside it |
 | `History.tsx` | One card per day, newest first, with ticked sets grouped by exercise |
 | `Workout.tsx` | The day's sets as one table per exercise: edit, tick, add, reorder, remove |
@@ -38,7 +38,9 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 | `MuscleMap.tsx` | Front and back SVG body, shaded by sets worked |
 | `Progress.tsx` | One exercise's records, chart and past workouts |
 | `LineChart.tsx` | The SVG line chart, drawn without a library |
-| `records.ts` | Estimated one-rep max, best set, and whether a set is a record |
+| `records.ts` | What each kind of exercise has records for, the best set, and whether a set is a record |
+| `measures.ts` | The four kinds of exercise, and how each value is typed, converted, stored and described |
+| `FieldInput.tsx` | One weight, reps, distance or time box, used by Workout and the template editor |
 | `ExerciseForm.tsx` | Add or edit a custom exercise, its equipment and muscles |
 | `ExercisePicker.tsx` | "+ Add exercise": a searchable list, used by Workout and the template editor |
 | `ExerciseSearch.tsx` | The search box and equipment filter, used by the picker and the Exercises page |
@@ -47,7 +49,7 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 | `App.css` | All other styles: header, cards, buttons, inputs, tables |
 | `Backup.tsx` | Export and import JSON (shown on the Settings page) |
 | `db.ts` | Queries for sets and exercises; converts database rows to app types |
-| `format.ts` | The `Unit` type, and helpers that group sets and show weights, dates and sets |
+| `format.ts` | The `Units` type, and helpers that group lists and show weights and dates |
 | `exercises.ts` | The `MUSCLES` and `EQUIPMENT` lists, the exercise types, and the `label` and `matches` helpers |
 | `supabaseClient.ts` | The Supabase client |
 
@@ -55,7 +57,9 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 
 ## Database
 
-`sql/add-equipment.sql` is the one script in the repo, not the full structure; the user ran it on 2027-01-01. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
+**Pending:** `sql/add-kinds.sql` was written on 2027-01-01 and the code needs it, but the user hasn't confirmed running it. It adds `exercises.kind` (`text`, not null, default `'reps'`, one of `reps`, `time`, `cardio`, `carry`), `sets.seconds` (`integer`, not null, default 0, `>= 0`) and `sets.distance_m` (`numeric`, not null, default 0, `>= 0`). It loosens `reps` to `>= 0`, adds a check that reps, seconds or distance is above 0, and brings the built-ins to 267. The tables below describe the structure before it.
+
+`sql/` holds only the scripts since 2027-01-01, not the full structure; the user ran `add-equipment.sql` that day. This is the real structure of the `public` schema, read from Supabase on 2027-01-01. It has only these three tables: no views, functions or triggers. Update this section when the user confirms they have run a script that changes it.
 
 Every column is `not null` except `exercises.user_id`.
 
@@ -97,7 +101,7 @@ Every column is `not null` except `exercises.user_id`.
 | `id` | `uuid` | `gen_random_uuid()` | primary key |
 | `user_id` | `uuid` | `auth.uid()` | references `auth.users`, on delete cascade |
 | `name` | `text` | | |
-| `items` | `jsonb` | | array of `{ exerciseId, sets, reps }`; the database checks neither its shape nor that the exercises exist |
+| `items` | `jsonb` | | array of `{ exerciseId, sets, reps, seconds?, distance? }`; the database checks neither its shape nor that the exercises exist |
 
 The only indexes are those behind the primary keys and unique constraints.
 
@@ -119,7 +123,8 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Pages** come from the URL hash (`#workout`, `#history`, `#exercises`, `#settings`); anything else shows Workout. `#exercise/<id>` shows one exercise's progress, opened by clicking its name.
 - **Saving:** most changes go through `change()` in `App.tsx`, which sets `busy`, runs the action, then reloads all sets and exercises. Ticking or editing a set uses `updateSet()` instead, which updates the screen first and reloads only if saving fails. Templates load and save on their own, straight from `Templates.tsx`.
 - **Only ticked sets (`done`) count** for History, the muscle map and "last time" values. In `App.tsx`, use `completed` for these, not `sets`. Backups include unticked sets too.
-- **Weights are always stored in kg.** They are converted and rounded to 0.1 for display only. A set's weight is converted back only if the user changed it, so rounding never alters saved values. The unit is saved in Supabase user metadata, with a copy in `localStorage`.
+- **Values are always stored in kg, metres and seconds.** They are converted and rounded for display only (weights to 0.1, km and miles to 0.01). A value is converted back only if the user changed it, so rounding never alters saved ones. The units (kg/lb and km/mi) are saved in Supabase user metadata as `unit` and `distanceUnit`, with copies in `localStorage`.
+- **Kinds:** an exercise's `kind` decides which boxes a set has (`FIELDS` in `measures.ts`): `reps` (weight, reps), `time` (time), `cardio` (distance, time) or `carry` (weight, and distance always in metres). Every set has all four values, with unused ones at 0. Changing a custom exercise's kind leaves its old sets alone, so use `kindOf(set, kind)` to tell how a set was really measured. Times are typed as digits that fill in from the right (2530 is 25:30), because phone number pads have no colon.
 - **Theme:** follows the computer by default. Choosing Light or Dark sets `data-theme` on `<html>` and saves it in `localStorage` only (per browser); a script in `index.html` applies it before the page draws. Colours are `light-dark()` pairs. Use the variables in `index.css` for every colour, never a fixed one, and check both themes.
 - **Layout:** Workout and Exercises have two columns (`.columns`): a list on the left, and a sticky muscle map or form on the right, stacked below 960px wide. Other pages are 760px wide.
 - **Phones:** the layout for 600px and below is at the end of `App.css`, with the menu as a bar along the bottom; below 360px the set number is hidden. Check every change at 375px wide as well as on a wide screen. Keep controls 44px tall and input text at least 16px (Safari zooms in on anything smaller), and never rely on hovering. On phones the exercise form is hidden until "+ New exercise" or Edit.
@@ -127,14 +132,14 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Shared style:** put each section in a `.card` and lay out controls with `.row`. Buttons are plain by default; add `.primary` for the main action or the chosen option, `.danger` for deleting, `.icon` for small symbol buttons, and wrap "pick one" buttons in `.choice`. `.secondary` only marks a secondary muscle.
 - **Dates** are `YYYY-MM-DD` text in the user's local time and are compared as text. Avoid `toISOString()` for "today", since it gives the UTC date. The chosen day is kept in `sessionStorage` so it survives a refresh, but only when it isn't today; a new tab starts on today.
 - **Set order** within a day comes from `position`; `created_at` only records when a set was logged (and breaks ties), so never change it to reorder. `getSets` sorts by date then position, and `daySets` and `lastSet` rely on that. New sets go after the day's highest position. The ↑/↓ buttons on the Workout page call `reorderSets`, which renumbers the day from 1. Positions can have gaps, and an imported day may not start at 1. An exercise's place in the day is that of its first set. `getSets` reads in pages because Supabase limits rows per request.
-- **Adding an exercise** to a workout creates one unticked set using the last completed set's reps and weight, or 8 reps at 20 kg / 45 lb. "+ Add set" copies the set above it.
+- **Adding an exercise** to a workout creates one unticked set using the last completed set's values, or `firstValues` (such as 8 reps at 20 kg / 45 lb, or 20 minutes). "+ Add set" copies the set above it.
 - **Equipment:** each name and equipment pair is its own exercise, with its own history. Always show an exercise with `label()`, such as "Bench press (Barbell)"; equipment `None` shows just the name. Changing `EQUIPMENT` also needs SQL, as the database checks the values.
 - **Last time:** under each set's boxes, Workout shows the same set number from the last day before the one on screen with completed sets of that exercise. Sets beyond that day's count show nothing.
-- **Records** are worked out from `completed`, never stored, so editing or deleting a set updates them. A set is a record if it beats every earlier completed set of that exercise by weight or estimated one-rep max (Epley), or by reps when no weight was ever used. The first day of an exercise never counts.
+- **Records** are worked out from `completed`, never stored, so editing or deleting a set updates them. A set is a record if it beats every earlier completed set of that exercise on any of the metrics from `metricsFor`: weight or estimated one-rep max (Epley), or reps when no weight was ever used; longest time; longest distance or fastest pace; or heaviest or longest carry. The first day of an exercise never counts.
 - **Exercises are referenced by ID**, so renaming is safe. One with logged sets, ticked or not, can't be deleted.
-- **Templates** store exercises, sets and reps, never weights. Saving writes one item per set, in order, and editing does the same with each exercise's sets kept together; loading still honours `sets` > 1 from older templates. Loading adds unticked sets, with weights from the last completed set (same reps preferred, otherwise any, otherwise 0), and skips exercises that no longer exist.
+- **Templates** store exercises, sets, reps, time and distance, never weights. Items from before kinds have no `seconds` or `distance`; `fitKind` fills the gaps. Saving writes one item per set, in order, and editing does the same with each exercise's sets kept together; loading still honours `sets` > 1 from older templates. Loading adds unticked sets, with weights from the last completed set (same reps preferred, otherwise any, otherwise 0), and skips exercises that no longer exist.
 - **Muscle map:** each set gives 1 to primary muscles and 0.5 to secondary ones, over the selected day or the 7 days ending on it. Full colour is reached at 6 (day) or 14 (week).
-- **Backups** contain sets and custom exercises, matched by exercise name, equipment and whether it's built-in, because IDs can differ. In older backups without equipment, a name means the custom exercise in that backup, otherwise the built-in (`Barbell` first, then `None`). Templates and the unit are not included. Import replaces existing data, adding the new data before deleting the old, so a failure partway can leave duplicates but shouldn't lose sets. Backups without `done` import as ticked. Sets are listed in order, with `createdAt`; older backups without it get the import time.
+- **Backups** contain sets and custom exercises, matched by exercise name, equipment and whether it's built-in, because IDs can differ. In older backups without equipment, a name means the custom exercise in that backup, otherwise the built-in (`Barbell` first, then `None`). Templates and units are not included. Older backups have no `kind`, `seconds` or `distance`. Import replaces existing data, adding the new data before deleting the old, so a failure partway can leave duplicates but shouldn't lose sets. Backups without `done` import as ticked. Sets are listed in order, with `createdAt`; older backups without it get the import time.
 
 ## Ideas for later
 
