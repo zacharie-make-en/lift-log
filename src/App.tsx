@@ -5,14 +5,8 @@ import MuscleMap from './MuscleMap'
 import Backup from './Backup'
 import { DEFAULT_EXERCISES } from './exercises'
 import type { Exercise } from './exercises'
-
-type WorkoutSet = {
-  id: number
-  date: string
-  exercise: string
-  reps: number
-  weight: number
-}
+import * as db from './db'
+import type { WorkoutSet } from './db'
 
 // Turn a date into text like 2026-12-31, using your local time
 function toDay(d: Date) {
@@ -27,21 +21,12 @@ const LB_PER_KG = 2.20462262
 const fromKg = (kg: number, unit: Unit) => Math.round((unit === 'lb' ? kg * LB_PER_KG : kg) * 10) / 10
 const toKg = (value: number, unit: Unit) => (unit === 'lb' ? value / LB_PER_KG : value)
 
-// Read a saved list from the browser, or start empty
-function load<T>(key: string): T[] {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? '[]')
-  } catch {
-    return []
-  }
-}
-
 export default function App() {
-  // Sets saved before dates existed get theirs from their id
-  const [sets, setSets] = useState(() =>
-    load<WorkoutSet>('sets').map((s) => ({ ...s, date: s.date ?? toDay(new Date(s.id)) })))
+  const [sets, setSets] = useState<WorkoutSet[]>([])
   const [date, setDate] = useState(() => toDay(new Date()))
-  const [custom, setCustom] = useState(() => load<Exercise>('exercises'))
+  const [custom, setCustom] = useState<Exercise[]>([])
+  const [ready, setReady] = useState(false)
+  const [busy, setBusy] = useState(false)
   const exercises = [...DEFAULT_EXERCISES, ...custom]
   const [exercise, setExercise] = useState(DEFAULT_EXERCISES[0].name)
   const [unit, setUnit] = useState<Unit>(() => (localStorage.getItem('unit') === 'lb' ? 'lb' : 'kg'))
@@ -50,13 +35,11 @@ export default function App() {
   const lastSet = (name: string) =>
     sets
       .filter((s) => s.exercise === name)
-      .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
       .at(-1)
 
-  // Start the boxes with what you did last time, if there is one
-  const [reps, setReps] = useState(() => String(lastSet(exercise)?.reps ?? 8))
-  const [weight, setWeight] = useState(() =>
-    String(fromKg(lastSet(exercise)?.weight ?? toKg(unit === 'lb' ? 45 : 20, unit), unit)))
+  const [reps, setReps] = useState('8')
+  const [weight, setWeight] = useState(() => (unit === 'lb' ? '45' : '20'))
 
   const [count, setCount] = useState('1')
 
@@ -73,6 +56,26 @@ export default function App() {
     localStorage.setItem('unit', unit)
   }, [unit])
 
+  // Load your data once, when the app opens
+  useEffect(() => {
+    Promise.all([db.getSets(), db.getExercises()])
+      .then(([loadedSets, loadedExercises]) => {
+        setSets(loadedSets)
+        setCustom(loadedExercises)
+        // Fill the boxes with your last numbers for the selected exercise
+        const last = loadedSets
+          .filter((s) => s.exercise === DEFAULT_EXERCISES[0].name)
+          .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
+          .at(-1)
+        if (last) {
+          setReps(String(last.reps))
+          setWeight(String(fromKg(last.weight, localStorage.getItem('unit') === 'lb' ? 'lb' : 'kg')))
+        }
+        setReady(true)
+      })
+      .catch((error) => alert(`Could not load your data: ${error.message}`))
+  }, [])
+
   function changeUnit(next: Unit) {
     if (next === unit) return
     // Convert what's already typed in the weight box
@@ -80,25 +83,31 @@ export default function App() {
     setUnit(next)
   }
 
-  useEffect(() => {
-    localStorage.setItem('sets', JSON.stringify(sets))
-  }, [sets])
-
-  useEffect(() => {
-    localStorage.setItem('exercises', JSON.stringify(custom))
-  }, [custom])
+  // Make a change in the database, then reload what's on screen
+  async function change(action: () => Promise<void>) {
+    setBusy(true)
+    try {
+      await action()
+    } catch (error) {
+      alert(`Something went wrong: ${(error as Error).message}`)
+    }
+    try {
+      setSets(await db.getSets())
+      setCustom(await db.getExercises())
+    } catch {
+      alert('Could not reload. Refresh the page.')
+    }
+    setBusy(false)
+  }
 
   function addSet(event: { preventDefault(): void }) {
     event.preventDefault()
-    // Make one entry per set, each with its own id
-    const now = Date.now()
-    const newSets = Array.from({ length: Number(count) }, (_, i) => (
-      { id: now + i, date, exercise, reps: Number(reps), weight: toKg(Number(weight), unit) }))
-    setSets([...sets, ...newSets])
+    const newSet = { date, exercise, reps: Number(reps), weight: toKg(Number(weight), unit) }
+    change(() => db.addSets(Array.from({ length: Number(count) }, () => newSet)))
   }
 
-  function removeSet(id: number) {
-    setSets(sets.filter((s) => s.id !== id))
+  function removeSet(id: string) {
+    change(() => db.deleteSets([id]))
   }
 
   const daySets = sets.filter((s) => s.date === date)
@@ -114,15 +123,14 @@ export default function App() {
       alert('That exercise already exists.')
       return false
     }
-    if (editing) {
-      setCustom(custom.map((e) => (e.name === editing ? saved : e)))
-      // Keep logged sets connected if the name changed
-      setSets(sets.map((s) => (s.exercise === editing ? { ...s, exercise: saved.name } : s)))
-      if (exercise === editing) setExercise(saved.name)
+    const oldName = editing
+    if (oldName) {
+      if (exercise === oldName) setExercise(saved.name)
       setEditing(null)
+      change(() => db.updateExercise(oldName, saved))
     } else {
-      setCustom([...custom, saved])
       setExercise(saved.name)
+      change(() => db.saveExercises([saved]))
     }
     return true
   }
@@ -134,10 +142,12 @@ export default function App() {
       return
     }
     if (!window.confirm(`Delete ${name}?`)) return
-    setCustom(custom.filter((e) => e.name !== name))
+    change(() => db.deleteExercise(name))
     if (exercise === name) setExercise(DEFAULT_EXERCISES[0].name)
     if (editing === name) setEditing(null)
   }
+
+  if (!ready) return <p>Loading your workouts...</p>
 
   return (
     <main>
@@ -177,7 +187,7 @@ export default function App() {
           Weight ({unit})
           <input type="number" min="0" step="any" required value={weight} onChange={(e) => setWeight(e.target.value)} />
         </label>
-        <button>{count === '1' ? 'Add set' : 'Add sets'}</button>
+        <button disabled={busy}>{count === '1' ? 'Add set' : 'Add sets'}</button>
       </form>
 
       <ul>
@@ -228,7 +238,7 @@ export default function App() {
         onCancel={() => setEditing(null)}
       />
 
-      <Backup />
+      <Backup sets={sets} exercises={custom} busy={busy} change={change} />
     </main>
   )
 }
