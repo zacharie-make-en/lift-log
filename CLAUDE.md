@@ -36,6 +36,9 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 | `TemplateEditor.tsx` | Edit a template's name, exercises, sets, reps and order |
 | `MoveButtons.tsx`, `move.ts` | The ↑/↓ buttons, and the helper that swaps two list items |
 | `MuscleMap.tsx` | Front and back SVG body, shaded by sets worked |
+| `Progress.tsx` | One exercise's records, chart and past workouts |
+| `LineChart.tsx` | The SVG line chart, drawn without a library |
+| `records.ts` | Estimated one-rep max, best set, and whether a set is a record |
 | `ExerciseForm.tsx` | Add or edit a custom exercise, its equipment and muscles |
 | `ExercisePicker.tsx` | "+ Add exercise": a searchable list, used by Workout and the template editor |
 | `ExerciseSearch.tsx` | The search box and equipment filter, used by the picker and the Exercises page |
@@ -44,7 +47,7 @@ Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code)
 | `App.css` | All other styles: header, cards, buttons, inputs, tables |
 | `Backup.tsx` | Export and import JSON (shown on the Settings page) |
 | `db.ts` | Queries for sets and exercises; converts database rows to app types |
-| `format.ts` | The `Unit` type, and helpers that show weights and dates |
+| `format.ts` | The `Unit` type, and helpers that group sets and show weights, dates and sets |
 | `exercises.ts` | The `MUSCLES` and `EQUIPMENT` lists, the exercise types, and the `label` and `matches` helpers |
 | `supabaseClient.ts` | The Supabase client |
 
@@ -113,7 +116,7 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 
 ## How it works
 
-- **Pages** come from the URL hash (`#workout`, `#history`, `#exercises`, `#settings`); anything else shows Workout.
+- **Pages** come from the URL hash (`#workout`, `#history`, `#exercises`, `#settings`); anything else shows Workout. `#exercise/<id>` shows one exercise's progress, opened by clicking its name.
 - **Saving:** most changes go through `change()` in `App.tsx`, which sets `busy`, runs the action, then reloads all sets and exercises. Ticking or editing a set uses `updateSet()` instead, which updates the screen first and reloads only if saving fails. Templates load and save on their own, straight from `Templates.tsx`.
 - **Only ticked sets (`done`) count** for History, the muscle map and "last time" values. In `App.tsx`, use `completed` for these, not `sets`. Backups include unticked sets too.
 - **Weights are always stored in kg.** They are converted and rounded to 0.1 for display only. A set's weight is converted back only if the user changed it, so rounding never alters saved values. The unit is saved in Supabase user metadata, with a copy in `localStorage`.
@@ -127,6 +130,7 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Adding an exercise** to a workout creates one unticked set using the last completed set's reps and weight, or 8 reps at 20 kg / 45 lb. "+ Add set" copies the set above it.
 - **Equipment:** each name and equipment pair is its own exercise, with its own history. Always show an exercise with `label()`, such as "Bench press (Barbell)"; equipment `None` shows just the name. Changing `EQUIPMENT` also needs SQL, as the database checks the values.
 - **Last time:** under each set's boxes, Workout shows the same set number from the last day before the one on screen with completed sets of that exercise. Sets beyond that day's count show nothing.
+- **Records** are worked out from `completed`, never stored, so editing or deleting a set updates them. A set is a record if it beats every earlier completed set of that exercise by weight or estimated one-rep max (Epley), or by reps when no weight was ever used. The first day of an exercise never counts.
 - **Exercises are referenced by ID**, so renaming is safe. One with logged sets, ticked or not, can't be deleted.
 - **Templates** store exercises, sets and reps, never weights. Saving writes one item per set, in order, and editing does the same with each exercise's sets kept together; loading still honours `sets` > 1 from older templates. Loading adds unticked sets, with weights from the last completed set (same reps preferred, otherwise any, otherwise 0), and skips exercises that no longer exist.
 - **Muscle map:** each set gives 1 to primary muscles and 0.5 to secondary ones, over the selected day or the 7 days ending on it. Full colour is reached at 6 (day) or 14 (week).
@@ -134,4 +138,4 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 
 ## Ideas for later
 
-Not started; don't build these unless asked: progress charts, personal records, a nicer muscle diagram, social features.
+Not started; don't build these unless asked: a rest timer, offline support, a nicer muscle diagram, social features.

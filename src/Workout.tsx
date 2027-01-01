@@ -5,6 +5,7 @@ import { label } from './exercises'
 import { LB_PER_KG, fromKg, readable } from './format'
 import type { Unit } from './format'
 import { move } from './move'
+import { isRecord } from './records'
 import type { SavedExercise, WorkoutSet } from './db'
 
 type Props = {
@@ -64,7 +65,7 @@ export default function Workout({ date, exercises, daySets, completed, lastSet, 
         return (
           <section key={id} className="card">
             <h3>
-              <span className="title">{name}</span>
+              <span className="title"><a className="link" href={`#exercise/${id}`}>{name}</a></span>
               <span className="muted count">
                 {rows.filter((s) => s.done).length} of {rows.length} sets done
                 {last.length > 0 && `, last time ${readable(last[0].date)}`}
@@ -79,7 +80,7 @@ export default function Workout({ date, exercises, daySets, completed, lastSet, 
               </thead>
               <tbody>
                 {rows.map((s, i) => (
-                  <SetRow key={`${s.id}-${unit}`} number={i + 1} set={s} lastTime={last[i]} unit={unit}
+                  <SetRow key={`${s.id}-${unit}`} number={i + 1} set={s} lastTime={last[i]} record={s.done && isRecord(s, completed)} unit={unit}
                     last={i === rows.length - 1} busy={busy}
                     onMove={(by) => moveSet(g, i, by)} onUpdate={onUpdate} onRemove={() => removeSet(s)} />
                 ))}
@@ -101,6 +102,7 @@ type RowProps = {
   number: number
   set: WorkoutSet
   lastTime?: WorkoutSet // the same set number, last time
+  record: boolean
   unit: Unit
   last: boolean
   busy: boolean
@@ -109,7 +111,7 @@ type RowProps = {
   onRemove: () => void
 }
 
-function SetRow({ number, set, lastTime, unit, last, busy, onMove, onUpdate, onRemove }: RowProps) {
+function SetRow({ number, set, lastTime, record, unit, last, busy, onMove, onUpdate, onRemove }: RowProps) {
   const factor = unit === 'lb' ? LB_PER_KG : 1
   const shown = String(fromKg(set.weight, unit))
   const [weight, setWeight] = useState(shown)
@@ -144,7 +146,8 @@ function SetRow({ number, set, lastTime, unit, last, busy, onMove, onUpdate, onR
         onChange={(e) => setReps(e.target.value)} onBlur={saveEdits} />
         {lastTime && <small className="muted">Last {lastTime.reps}</small>}</td>
       <td><button className={set.done ? 'tick primary' : 'tick'} aria-label="Done" aria-pressed={set.done}
-        onClick={() => onUpdate({ ...current(), done: !set.done })}>✓</button></td>
+        onClick={() => onUpdate({ ...current(), done: !set.done })}>✓</button>
+        {record && <small className="record" title="Your best weight, one-rep max or reps so far">Record</small>}</td>
       <td className="tools"><MoveButtons label={`set ${number}`} first={number === 1} last={last} busy={busy} onMove={onMove} />
         <button className="icon danger" aria-label="Remove set" onClick={onRemove}>✕</button></td>
     </tr>

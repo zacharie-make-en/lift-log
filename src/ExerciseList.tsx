@@ -37,7 +37,7 @@ export default function ExerciseList({ exercises, editing, onEdit, onSave, onDel
 
   const row = (e: SavedExercise) => (
     <li key={e.id}>
-      <span>{label(e)}</span>
+      <span><a className="link" href={`#exercise/${e.id}`}>{label(e)}</a></span>
       <div className="tags">
         {e.primary.map((m) => <span key={m} className="tag main" title="Primary muscle">{m}</span>)}
         {e.secondary.map((m) => <span key={m} className="tag" title="Secondary muscle">{m}</span>)}

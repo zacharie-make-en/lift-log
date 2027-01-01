@@ -3,6 +3,7 @@ import './App.css'
 import ExerciseList from './ExerciseList'
 import History from './History'
 import MuscleMap from './MuscleMap'
+import Progress from './Progress'
 import Settings from './Settings'
 import Templates from './Templates'
 import Workout from './Workout'
@@ -57,7 +58,9 @@ export default function App() {
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
-  const page = PAGES.find((p) => `#${p.toLowerCase()}` === hash) ?? 'Workout'
+  // #exercise/<id> is one exercise's progress; it isn't in the menu
+  const exerciseId = hash.startsWith('#exercise/') ? hash.slice('#exercise/'.length) : ''
+  const page = exerciseId ? 'Progress' : PAGES.find((p) => `#${p.toLowerCase()}` === hash) ?? 'Workout'
 
   // Load your data once, when the app opens
   useEffect(() => {
@@ -163,6 +166,11 @@ export default function App() {
     if (editing === id) setEditing(null)
   }
 
+  function openDay(day: string) {
+    setDate(day)
+    window.location.hash = 'workout'
+  }
+
   if (!ready) return <main><p>Loading your workouts...</p></main>
 
   return (
@@ -172,7 +180,7 @@ export default function App() {
         <strong>Lift log</strong>
         <nav>
           {PAGES.map((p) => (
-            <a key={p} href={`#${p.toLowerCase()}`} className={p === page ? 'active' : ''}
+            <a key={p} href={`#${p.toLowerCase()}`} className={p === (exerciseId ? 'Exercises' : page) ? 'active' : ''}
               aria-current={p === page ? 'page' : undefined}>{p}</a>
           ))}
         </nav>
@@ -207,7 +215,12 @@ export default function App() {
 
       {page === 'History' && (
         <History completed={completed} exercises={exercises} unit={unit}
-          onOpen={(d) => { setDate(d); window.location.hash = 'workout' }} />
+          onOpen={openDay} />
+      )}
+
+      {page === 'Progress' && (
+        <Progress key={exerciseId} exercise={exercises.find((e) => e.id === exerciseId)} completed={completed}
+          unit={unit} onOpen={openDay} />
       )}
 
       {page === 'Exercises' && (
