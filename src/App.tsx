@@ -44,9 +44,28 @@ export default function App() {
   const [custom, setCustom] = useState(() => load<Exercise>('exercises'))
   const exercises = [...DEFAULT_EXERCISES, ...custom]
   const [exercise, setExercise] = useState(DEFAULT_EXERCISES[0].name)
-  const [reps, setReps] = useState('8')
-  const [weight, setWeight] = useState(() => (localStorage.getItem('unit') === 'lb' ? '45' : '20'))
   const [unit, setUnit] = useState<Unit>(() => (localStorage.getItem('unit') === 'lb' ? 'lb' : 'kg'))
+
+  // The newest set of an exercise: latest workout date, then latest added
+  const lastSet = (name: string) =>
+    sets
+      .filter((s) => s.exercise === name)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+      .at(-1)
+
+  // Start the boxes with what you did last time, if there is one
+  const [reps, setReps] = useState(() => String(lastSet(exercise)?.reps ?? 8))
+  const [weight, setWeight] = useState(() =>
+    String(fromKg(lastSet(exercise)?.weight ?? toKg(unit === 'lb' ? 45 : 20, unit), unit)))
+
+  function pickExercise(name: string) {
+    setExercise(name)
+    const last = lastSet(name)
+    if (last) {
+      setReps(String(last.reps))
+      setWeight(String(fromKg(last.weight, unit)))
+    }
+  }
 
   useEffect(() => {
     localStorage.setItem('unit', unit)
@@ -110,7 +129,7 @@ export default function App() {
       <form onSubmit={addSet}>
         <label>
           Exercise
-          <select value={exercise} onChange={(e) => setExercise(e.target.value)}>
+          <select value={exercise} onChange={(e) => pickExercise(e.target.value)}>
             {exercises.map((e) => (
               <option key={e.name}>{e.name}</option>
             ))}
