@@ -20,6 +20,16 @@ const LB_PER_KG = 2.20462262
 const fromKg = (kg: number, unit: Unit) => Math.round((unit === 'lb' ? kg * LB_PER_KG : kg) * 10) / 10
 const toKg = (value: number, unit: Unit) => (unit === 'lb' ? value / LB_PER_KG : value)
 
+// Put sets with the same exercise, reps and weight together
+function groupSets(list: WorkoutSet[]) {
+  const groups = new Map<string, WorkoutSet[]>()
+  for (const s of list) {
+    const key = `${s.exerciseId}|${s.reps}|${s.weight.toFixed(3)}`
+    groups.set(key, [...(groups.get(key) ?? []), s])
+  }
+  return [...groups.entries()]
+}
+
 export default function App() {
   const [sets, setSets] = useState<WorkoutSet[]>([])
   const [date, setDate] = useState(() => toDay(new Date()))
@@ -111,6 +121,12 @@ export default function App() {
     change(() => db.deleteSets([id]))
   }
 
+  // Text like "Bench press: 3 × 8 at 60 kg"
+  const describe = (group: WorkoutSet[]) => {
+    const { exerciseId, reps, weight } = group[0]
+    return `${nameOf(exerciseId)}: ${group.length} × ${reps} at ${fromKg(weight, unit)} ${unit}`
+  }
+
   const daySets = sets.filter((s) => s.date === date)
   const dates = [...new Set(sets.map((s) => s.date))].sort().reverse()
 
@@ -197,10 +213,15 @@ export default function App() {
       </form>
 
       <ul>
-        {daySets.map((s) => (
-          <li key={s.id}>
-            {nameOf(s.exerciseId)}: {s.reps} reps at {fromKg(s.weight, unit)} {unit}
-            <button onClick={() => removeSet(s.id)}>Remove</button>
+        {groupSets(daySets).map(([key, group]) => (
+          <li key={key}>
+            {describe(group)}
+            {group.length > 1 && (
+              <button disabled={busy} onClick={() => removeSet(group[group.length - 1].id)}>Remove one</button>
+            )}
+            <button disabled={busy} onClick={() => change(() => db.deleteSets(group.map((s) => s.id)))}>
+              {group.length > 1 ? 'Remove all' : 'Remove'}
+            </button>
           </li>
         ))}
       </ul>
@@ -216,7 +237,11 @@ export default function App() {
             return (
               <li key={d}>
                 <button onClick={() => setDate(d)}>{d}</button>{' '}
-                {done.length} sets: {[...new Set(done.map((s) => nameOf(s.exerciseId)))].join(', ')}
+                <ul>
+                  {groupSets(done).map(([key, group]) => (
+                    <li key={key}>{describe(group)}</li>
+                  ))}
+                </ul>
               </li>
             )
           })}
