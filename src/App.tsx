@@ -4,6 +4,7 @@ import ExerciseForm from './ExerciseForm'
 import MuscleMap from './MuscleMap'
 import Settings from './Settings'
 import Templates from './Templates'
+import Workout from './Workout'
 import { supabase } from './supabaseClient'
 import Backup from './Backup'
 import type { Exercise } from './exercises'
@@ -22,7 +23,6 @@ const LB_PER_KG = 2.20462262
 
 // Weights are always saved in kg and only converted for the screen
 const fromKg = (kg: number, unit: Unit) => Math.round((unit === 'lb' ? kg * LB_PER_KG : kg) * 10) / 10
-const toKg = (value: number, unit: Unit) => (unit === 'lb' ? value / LB_PER_KG : value)
 
 // Put sets with the same exercise, reps and weight together
 function groupSets(list: WorkoutSet[]) {
@@ -40,30 +40,10 @@ export default function App() {
   const [exercises, setExercises] = useState<SavedExercise[]>([])
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
-  const custom = exercises.filter((e) => !e.isDefault)
-  const [exercise, setExercise] = useState('') // the selected exercise's id
   const [unit, setUnit] = useState<Unit>(() => (localStorage.getItem('unit') === 'lb' ? 'lb' : 'kg'))
-
-  // The newest set of an exercise: latest workout date, then latest added
-  const lastSet = (id: string) =>
-    sets
-      .filter((s) => s.exerciseId === id)
-      .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
-      .at(-1)
-
-  const [reps, setReps] = useState('8')
-  const [weight, setWeight] = useState(() => (unit === 'lb' ? '45' : '20'))
-
-  const [count, setCount] = useState('1')
-
-  function pickExercise(id: string) {
-    setExercise(id)
-    const last = lastSet(id)
-    if (last) {
-      setReps(String(last.reps))
-      setWeight(String(fromKg(last.weight, unit)))
-    }
-  }
+  const custom = exercises.filter((e) => !e.isDefault)
+  // Only ticked sets count for history, the muscle map and "last time"
+  const completed = sets.filter((s) => s.done)
 
   useEffect(() => {
     localStorage.setItem('unit', unit)
@@ -82,24 +62,10 @@ export default function App() {
   useEffect(() => {
     Promise.all([db.getSets(), db.getExercises(), supabase.auth.getSession()])
       .then(([loadedSets, loadedExercises, { data }]) => {
-        // Use the unit saved on your account, if there is one
         const saved = data.session?.user.user_metadata.unit
-        const loadedUnit: Unit = (saved ?? localStorage.getItem('unit')) === 'lb' ? 'lb' : 'kg'
-        setUnit(loadedUnit)
-        setWeight(loadedUnit === 'lb' ? '45' : '20')
+        if (saved === 'kg' || saved === 'lb') setUnit(saved)
         setSets(loadedSets)
         setExercises(loadedExercises)
-        const first = loadedExercises.find((e) => e.name === 'Bench press') ?? loadedExercises[0]
-        setExercise(first?.id ?? '')
-        // Fill the boxes with your last numbers for the selected exercise
-        const last = loadedSets
-          .filter((s) => s.exerciseId === first?.id)
-          .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
-          .at(-1)
-        if (last) {
-          setReps(String(last.reps))
-          setWeight(String(fromKg(last.weight, loadedUnit)))
-        }
         setReady(true)
       })
       .catch((error) => alert(`Could not load your data: ${error.message}`))
@@ -107,8 +73,6 @@ export default function App() {
 
   function changeUnit(next: Unit) {
     if (next === unit) return
-    // Convert what's already typed in the weight box
-    if (weight !== '') setWeight(String(fromKg(toKg(Number(weight), unit), next)))
     setUnit(next)
     supabase.auth.updateUser({ data: { unit: next } }).then(({ error }) => {
       if (error) alert(`Could not save your unit: ${error.message}`)
@@ -132,14 +96,32 @@ export default function App() {
     setBusy(false)
   }
 
-  function addSet(event: { preventDefault(): void }) {
-    event.preventDefault()
-    const newSet = { date, exerciseId: exercise, reps: Number(reps), weight: toKg(Number(weight), unit) }
-    change(() => db.addSets(Array.from({ length: Number(count) }, () => newSet)))
+  // Tick or edit a set: update the screen right away, then save
+  async function updateSet(changed: WorkoutSet) {
+    setSets((current) => current.map((s) => (s.id === changed.id ? changed : s)))
+    try {
+      await db.updateSet(changed.id, changed)
+    } catch (error) {
+      alert(`Could not save: ${(error as Error).message}`)
+      setSets(await db.getSets())
+    }
   }
 
-  function removeSet(id: string) {
-    change(() => db.deleteSets([id]))
+  // Show one day's sets in a new order right away, then save it
+  function reorderSets(ordered: WorkoutSet[]) {
+    const ids = new Set(ordered.map((s) => s.id))
+    setSets((current) => {
+      let next = 0
+      return current.map((s) => (ids.has(s.id) ? ordered[next++] : s))
+    })
+    change(() => db.reorderSets(ordered))
+  }
+
+  // Your last completed set of an exercise, preferring the same reps.
+  // Sets are already sorted by day, then by their order in the workout.
+  function lastSet(id: string, reps?: number) {
+    const done = completed.filter((s) => s.exerciseId === id)
+    return done.filter((s) => s.reps === reps).at(-1) ?? done.at(-1)
   }
 
   // Text like "Bench press: 3 × 8 at 60 kg"
@@ -149,7 +131,8 @@ export default function App() {
   }
 
   const daySets = sets.filter((s) => s.date === date)
-  const dates = [...new Set(sets.map((s) => s.date))].sort().reverse()
+  const nextPosition = Math.max(0, ...daySets.map((s) => s.position)) + 1 // new sets go last
+  const dates = [...new Set(completed.map((s) => s.date))].sort().reverse()
 
   // The name of the custom exercise being edited, or null when adding a new one
   const [editing, setEditing] = useState<string | null>(null)
@@ -166,11 +149,7 @@ export default function App() {
       setEditing(null)
       change(() => db.updateExercise(id, saved))
     } else {
-      change(async () => {
-        await db.saveExercises([saved])
-        const added = (await db.getExercises()).find((e) => e.name === saved.name)
-        if (added) setExercise(added.id)
-      })
+      change(() => db.saveExercises([saved]))
     }
     return true
   }
@@ -186,7 +165,6 @@ export default function App() {
     }
     if (!window.confirm(`Delete ${name}?`)) return
     change(() => db.deleteExercise(id))
-    if (exercise === id) setExercise(exercises.find((e) => e.isDefault)?.id ?? '')
     if (editing === id) setEditing(null)
   }
 
@@ -202,60 +180,24 @@ export default function App() {
       </nav>
 
       {page === 'Workout' && (<>
-
-      <p>
-        <label>
-          Workout date
-          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-        </label>
-      </p>
-
-      <Templates
-        exercises={exercises} sets={sets} daySets={daySets} unit={unit} busy={busy}
-        onLog={(exerciseId, count, reps, weight) =>
-          change(() => db.addSets(Array.from({ length: count }, () => ({ date, exerciseId, reps, weight }))))}
-      />
-
-      <form onSubmit={addSet}>
-        <label>
-          Exercise
-          <select value={exercise} onChange={(e) => pickExercise(e.target.value)}>
-            {exercises.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Sets
-          <input type="number" min="1" max="20" required value={count} onChange={(e) => setCount(e.target.value)} />
-        </label>
-        <label>
-          Reps
-          <input type="number" min="1" required value={reps} onChange={(e) => setReps(e.target.value)} />
-        </label>
-        <label>
-          Weight ({unit})
-          <input type="number" min="0" step="any" required value={weight} onChange={(e) => setWeight(e.target.value)} />
-        </label>
-        <button disabled={busy}>{count === '1' ? 'Add set' : 'Add sets'}</button>
-      </form>
-
-      <ul>
-        {groupSets(daySets).map(([key, group]) => (
-          <li key={key}>
-            {describe(group)}
-            {group.length > 1 && (
-              <button disabled={busy} onClick={() => removeSet(group[group.length - 1].id)}>Remove one</button>
-            )}
-            <button disabled={busy} onClick={() => change(() => db.deleteSets(group.map((s) => s.id)))}>
-              {group.length > 1 ? 'Remove all' : 'Remove'}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <MuscleMap sets={sets} exercises={exercises} date={date} />
-
+        <p>
+          <label>
+            Workout date
+            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          </label>
+        </p>
+        <Templates
+          exercises={exercises} daySets={daySets} lastSet={lastSet} busy={busy}
+          onLoad={(rows) => change(() => db.addSets(rows.map((r) => ({ ...r, date, done: false })), nextPosition))}
+        />
+        <Workout
+          date={date} exercises={exercises} daySets={daySets} lastSet={lastSet} unit={unit} busy={busy}
+          onAdd={(row) => change(() => db.addSets([{ ...row, date, done: false }], nextPosition))}
+          onUpdate={updateSet}
+          onReorder={reorderSets}
+          onRemove={(id) => change(() => db.deleteSets([id]))}
+        />
+        <MuscleMap sets={completed} exercises={exercises} date={date} />
       </>)}
 
       {page === 'History' && (
@@ -264,7 +206,7 @@ export default function App() {
         {dates.length === 0 && <p>Your workouts will show here.</p>}
         <ul>
           {dates.map((d) => {
-            const done = sets.filter((s) => s.date === d)
+            const done = completed.filter((s) => s.date === d)
             return (
               <li key={d}>
                 <button onClick={() => { setDate(d); window.location.hash = 'workout' }}>{d}</button>{' '}

@@ -1,25 +1,25 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
+import TemplateEditor from './TemplateEditor'
 import type { SavedExercise, WorkoutSet } from './db'
 
-type Item = { exerciseId: string; sets: number; reps: number }
-type Template = { id: string; name: string; items: Item[] }
-type Log = (exerciseId: string, count: number, reps: number, weightKg: number) => void
+// A template is the plan only: weights come from what you last lifted
+export type Item = { exerciseId: string; sets: number; reps: number }
+export type Template = { id: string; name: string; items: Item[] }
+type Row = { exerciseId: string; reps: number; weight: number }
 
 type Props = {
   exercises: SavedExercise[]
-  sets: WorkoutSet[]
   daySets: WorkoutSet[]
-  unit: 'kg' | 'lb'
+  lastSet: (id: string, reps?: number) => WorkoutSet | undefined
   busy: boolean
-  onLog: Log
+  onLoad: (rows: Row[]) => void
 }
 
-const LB_PER_KG = 2.20462262
-
-export default function Templates({ exercises, sets, daySets, unit, busy, onLog }: Props) {
+export default function Templates({ exercises, daySets, lastSet, busy, onLoad }: Props) {
   const [templates, setTemplates] = useState<Template[]>([])
   const [selected, setSelected] = useState('')
+  const [editing, setEditing] = useState(false)
   const template = templates.find((t) => t.id === selected)
 
   async function reload() {
@@ -35,16 +35,21 @@ export default function Templates({ exercises, sets, daySets, unit, busy, onLog 
   async function saveTemplate() {
     const name = window.prompt('Template name, for example Push day')?.trim()
     if (!name) return
-    // One line per exercise and rep count
-    const items: Item[] = []
-    for (const s of daySets) {
-      const item = items.find((i) => i.exerciseId === s.exerciseId && i.reps === s.reps)
-      if (item) item.sets++
-      else items.push({ exerciseId: s.exerciseId, sets: 1, reps: s.reps })
-    }
+    // Save each set's exercise and reps, in order
+    const items: Item[] = daySets.map((s) => (
+      { exerciseId: s.exerciseId, sets: 1, reps: s.reps }))
     const { error } = await supabase.from('templates').insert({ name, items })
     if (error) alert(`Could not save (is the name already used?): ${error.message}`)
     else reload()
+  }
+
+  async function updateTemplate(t: Template, name: string, items: Item[]) {
+    const { data, error } = await supabase.from('templates').update({ name, items }).eq('id', t.id).select('id')
+    if (error) return alert(`Could not save (is the name already used?): ${error.message}`)
+    // Changing a template that is gone isn't an error, it just changes nothing
+    if (data.length === 0) return alert('Could not save: this template no longer exists.')
+    await reload()
+    setEditing(false)
   }
 
   async function deleteTemplate(t: Template) {
@@ -55,56 +60,37 @@ export default function Templates({ exercises, sets, daySets, unit, busy, onLog 
     reload()
   }
 
-  // Your newest weight for this exercise, preferring the same number of reps
-  function lastWeight(item: Item) {
-    const done = sets
-      .filter((s) => s.exerciseId === item.exerciseId)
-      .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
-    return (done.filter((s) => s.reps === item.reps).at(-1) ?? done.at(-1))?.weight ?? 0
+  // Put every set of the template in today's list, not yet ticked
+  function load() {
+    if (!template) return
+    onLoad(template.items
+      .filter((item) => exercises.some((e) => e.id === item.exerciseId))
+      .flatMap((item) => Array.from({ length: item.sets }, () => ({
+        exerciseId: item.exerciseId,
+        reps: item.reps,
+        weight: lastSet(item.exerciseId, item.reps)?.weight ?? 0, // 0 if never completed
+      }))))
+    setSelected('')
+  }
+
+  if (template && editing) {
+    return (
+      <TemplateEditor template={template} exercises={exercises}
+        onSave={(name, items) => updateTemplate(template, name, items)}
+        onCancel={() => setEditing(false)} />
+    )
   }
 
   return (
-    <div>
-      <p>
-        <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-          <option value="">Use a template...</option>
-          {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>{' '}
-        {template && <button onClick={() => deleteTemplate(template)}>Delete template</button>}{' '}
-        {daySets.length > 0 && <button onClick={saveTemplate}>Save this workout as a template</button>}
-      </p>
-      {template?.items.map((item, i) => {
-        const exercise = exercises.find((e) => e.id === item.exerciseId)
-        if (!exercise) return null // the exercise was deleted
-        return (
-          <Row key={`${template.id}-${i}-${unit}`} name={exercise.name} item={item}
-            weightKg={lastWeight(item)} unit={unit} busy={busy} onLog={onLog} />
-        )
-      })}
-    </div>
-  )
-}
-
-type RowProps = { name: string; item: Item; weightKg: number; unit: 'kg' | 'lb'; busy: boolean; onLog: Log }
-
-function Row({ name, item, weightKg, unit, busy, onLog }: RowProps) {
-  const factor = unit === 'lb' ? LB_PER_KG : 1
-  const [count, setCount] = useState(String(item.sets))
-  const [reps, setReps] = useState(String(item.reps))
-  const [weight, setWeight] = useState(String(Math.round(weightKg * factor * 10) / 10))
-
-  function log(event: { preventDefault(): void }) {
-    event.preventDefault()
-    onLog(item.exerciseId, Number(count), Number(reps), Number(weight) / factor)
-  }
-
-  return (
-    <form onSubmit={log} style={{ marginBottom: 8 }}>
-      <strong style={{ width: 180 }}>{name}</strong>
-      <label>Sets<input type="number" min="1" max="20" required value={count} onChange={(e) => setCount(e.target.value)} /></label>
-      <label>Reps<input type="number" min="1" required value={reps} onChange={(e) => setReps(e.target.value)} /></label>
-      <label>Weight ({unit})<input type="number" min="0" step="any" required value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
-      <button disabled={busy}>Log</button>
-    </form>
+    <p>
+      <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+        <option value="">Use a template...</option>
+        {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>{' '}
+      {template && <button disabled={busy} onClick={load}>Add to workout</button>}{' '}
+      {template && <button onClick={() => setEditing(true)}>Edit template</button>}{' '}
+      {template && <button onClick={() => deleteTemplate(template)}>Delete template</button>}{' '}
+      {daySets.length > 0 && <button onClick={saveTemplate}>Save this workout as a template</button>}
+    </p>
   )
 }

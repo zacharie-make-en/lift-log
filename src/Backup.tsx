@@ -15,7 +15,7 @@ export default function Backup({ sets, exercises, busy, change }: Props) {
     // Backups use exercise names, so they still work if IDs change
     const backup = {
       sets: sets.map((s) => ({
-        date: s.date, reps: s.reps, weight: s.weight,
+        date: s.date, reps: s.reps, weight: s.weight, done: s.done, createdAt: s.createdAt,
         exercise: exercises.find((e) => e.id === s.exerciseId)?.name,
       })),
       exercises: exercises.filter((e) => !e.isDefault)
@@ -41,11 +41,11 @@ export default function Backup({ sets, exercises, busy, change }: Props) {
           // Add the backup first and remove old data after, so a failure loses nothing
           await db.saveExercises(data.exercises)
           const saved = await db.getExercises()
-          await db.addSets(data.sets.map((s: { date: string; exercise: string; reps: number; weight: number }) => {
+          await db.addSets(data.sets.map((s: { date: string; exercise: string; reps: number; weight: number; done?: boolean; createdAt?: string }) => {
             const match = saved.find((e) => e.name === s.exercise)
             if (!match) throw new Error(`Unknown exercise in backup: ${s.exercise}`)
-            return { date: s.date, reps: s.reps, weight: s.weight, exerciseId: match.id }
-          }))
+            return { date: s.date, reps: s.reps, weight: s.weight, done: s.done ?? true, createdAt: s.createdAt, exerciseId: match.id }
+          }), 1) // the backup lists sets in order, so numbering them in sequence keeps it
           await db.deleteSets(sets.map((s) => s.id))
           const keep = new Set(data.exercises.map((e: Exercise) => e.name))
           for (const e of exercises) if (!e.isDefault && !keep.has(e.name)) await db.deleteExercise(e.id)

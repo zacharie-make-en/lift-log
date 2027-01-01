@@ -16,3 +16,10 @@ button.secondary { outline: 2px solid #c2185b; }
 nav { display: flex; gap: 20px; border-bottom: 1px solid #8884; padding-bottom: 12px; }
 nav a { color: inherit; text-decoration: none; }
 nav a.active { color: #c2185b; font-weight: 600; }
+table { border-collapse: collapse; margin-bottom: 8px; }
+th, td { padding: 4px 10px; text-align: left; }
+.move { white-space: nowrap; }
+.move button { margin: 0 4px 0 0; padding: 2px 8px; font-size: 16px; }
+.editor { border: 1px solid #8884; border-radius: 8px; padding: 0 20px; margin: 16px 0; }
+.editor h3 button { padding: 2px 8px; font-size: 16px; }
+tr.done { background: #c2185b1f; }

@@ -2,37 +2,53 @@
 import { supabase } from './supabaseClient'
 import type { Exercise } from './exercises'
 
-export type WorkoutSet = { id: string; createdAt: string; date: string; exerciseId: string; reps: number; weight: number }
+export type WorkoutSet = { id: string; createdAt: string; position: number; date: string; exerciseId: string; reps: number; weight: number; done: boolean }
 export type SavedExercise = Exercise & { id: string; isDefault: boolean }
-export type NewSet = Omit<WorkoutSet, 'id' | 'createdAt'>
+export type NewSet = Omit<WorkoutSet, 'id' | 'createdAt' | 'position'> & { createdAt?: string }
 
 function check(error: { message: string } | null) {
   if (error) throw new Error(error.message)
 }
 
+// Sets come back by day, in workout order
 export async function getSets(): Promise<WorkoutSet[]> {
   const all: WorkoutSet[] = []
   // Supabase returns a limited number of rows at a time, so read in pages
   for (;;) {
     const { data, error } = await supabase.from('sets').select('*')
-      .order('created_at').order('id').range(all.length, all.length + 499)
+      .order('date').order('position').order('created_at').order('id').range(all.length, all.length + 499)
     check(error)
     if (!data || data.length === 0) return all
     all.push(...data.map((r) => ({
-      id: r.id, createdAt: r.created_at, date: r.date, exerciseId: r.exercise_id,
-      reps: r.reps, weight: Number(r.weight_kg),
+      id: r.id, createdAt: r.created_at, position: r.position, date: r.date, exerciseId: r.exercise_id,
+      reps: r.reps, weight: Number(r.weight_kg), done: r.done,
     })))
   }
 }
 
-export async function addSets(sets: NewSet[]) {
+// firstPosition is where the first new set goes in its day; the rest follow it
+export async function addSets(sets: NewSet[], firstPosition: number) {
   if (sets.length === 0) return
-  const now = Date.now()
+  const now = new Date().toISOString()
   const rows = sets.map((s, i) => ({
-    date: s.date, exercise_id: s.exerciseId, reps: s.reps, weight_kg: s.weight,
-    created_at: new Date(now + i).toISOString(), // keeps sets in the order you added them
+    date: s.date, exercise_id: s.exerciseId, reps: s.reps, weight_kg: s.weight, done: s.done,
+    position: firstPosition + i, created_at: s.createdAt ?? now,
   }))
   check((await supabase.from('sets').insert(rows)).error)
+}
+
+export async function updateSet(id: string, s: { reps: number; weight: number; done: boolean }) {
+  check((await supabase.from('sets').update({ reps: s.reps, weight_kg: s.weight, done: s.done }).eq('id', id)).error)
+}
+
+// Save a new order for one day's sets, numbering them from 1.
+// Only the position is sent, so this can never undo an edit to a set.
+export async function reorderSets(sets: WorkoutSet[]) {
+  const results = await Promise.all(sets
+    .map((s, i) => ({ s, position: i + 1 }))
+    .filter(({ s, position }) => s.position !== position)
+    .map(({ s, position }) => supabase.from('sets').update({ position }).eq('id', s.id)))
+  results.forEach((r) => check(r.error))
 }
 
 export async function deleteSets(ids: string[]) {
