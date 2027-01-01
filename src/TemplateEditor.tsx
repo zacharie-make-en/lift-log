@@ -64,7 +64,7 @@ export default function TemplateEditor({ template, exercises, onSave, onCancel }
         return (
           <div key={group.exerciseId}>
             <h3>
-              {title}{' '}
+              <span className="title">{title}</span>
               <MoveButtons label={title} first={g === 0} last={g === groups.length - 1} busy={saving}
                 onMove={(by) => setGroups(move(groups, g, by))} />
               <button type="button" className="icon danger" aria-label={`Remove ${title}`} onClick={() => setReps(g, [])}>✕</button>
@@ -77,7 +77,7 @@ export default function TemplateEditor({ template, exercises, onSave, onCancel }
                 {group.reps.map((reps, i) => (
                   <tr key={i}>
                     <td>{i + 1}</td>
-                    <td><input type="number" min="1" aria-label="Reps" value={reps}
+                    <td><input type="number" min="1" inputMode="numeric" aria-label="Reps" value={reps}
                       onChange={(e) => setReps(g, group.reps.map((r, n) => (n === i ? e.target.value : r)))} /></td>
                     <td><MoveButtons label={`set ${i + 1}`} first={i === 0} last={i === group.reps.length - 1}
                       busy={saving} onMove={(by) => setReps(g, move(group.reps, i, by))} /></td>

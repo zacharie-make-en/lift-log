@@ -1,8 +1,8 @@
 # Lift log
 
-A strength workout tracker. Web only, designed for computer screens (no mobile layout needed).
+A strength workout tracker. A website for computers and phones. The user also uses it on their iPhone, in Safari or added to the Home Screen.
 
-Stack: React 19, Vite, TypeScript, Supabase (auth, and Postgres with Row Level Security). Plain CSS, no router, no state library. The repo is on GitHub; the app isn't hosted anywhere yet.
+Stack: React 19, Vite, TypeScript, Supabase (auth, and Postgres with Row Level Security). Plain CSS, no router, no state library. The repo is on GitHub.
 
 ## Working agreements
 
@@ -17,6 +17,10 @@ Stack: React 19, Vite, TypeScript, Supabase (auth, and Postgres with Row Level S
 - There are no tests.
 
 `.env.local` (gitignored) must define `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+
+## Hosting
+
+Live on Cloudflare Workers since 2027-01-01 (static assets only, no server code). Settings are in `wrangler.jsonc`. Cloudflare builds and deploys every push to `main`, so **pushing publishes**: any SQL a change needs must be run before the push. The two `VITE_` variables are build variables in the Cloudflare dashboard. `packageManager` in `package.json` makes Cloudflare install with the same npm version.
 
 ## Files in `src/`
 
@@ -114,6 +118,8 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 - **Weights are always stored in kg.** They are converted and rounded to 0.1 for display only. A set's weight is converted back only if the user changed it, so rounding never alters saved values. The unit is saved in Supabase user metadata, with a copy in `localStorage`.
 - **Theme:** follows the computer by default. Choosing Light or Dark sets `data-theme` on `<html>` and saves it in `localStorage` only (per browser); a script in `index.html` applies it before the page draws. Colours are `light-dark()` pairs. Use the variables in `index.css` for every colour, never a fixed one, and check both themes.
 - **Layout:** Workout and Exercises have two columns (`.columns`): a list on the left, and a sticky muscle map or form on the right, stacked below 960px wide. Other pages are 760px wide.
+- **Phones:** the layout for 600px and below is at the end of `App.css`, with the menu as a bar along the bottom; below 360px the set number is hidden. Check every change at 375px wide as well as on a wide screen. Keep controls 44px tall and input text at least 16px (Safari zooms in on anything smaller), and never rely on hovering. On phones the exercise form is hidden until "+ New exercise" or Edit.
+- **Home Screen:** `public/manifest.webmanifest` and the `icon-*.png` files give the name and icon. It needs a connection; there is no offline mode.
 - **Shared style:** put each section in a `.card` and lay out controls with `.row`. Buttons are plain by default; add `.primary` for the main action or the chosen option, `.danger` for deleting, `.icon` for small symbol buttons, and wrap "pick one" buttons in `.choice`. `.secondary` only marks a secondary muscle.
 - **Dates** are `YYYY-MM-DD` text in the user's local time and are compared as text. Avoid `toISOString()` for "today", since it gives the UTC date. The chosen day is kept in `sessionStorage` so it survives a refresh, but only when it isn't today; a new tab starts on today.
 - **Set order** within a day comes from `position`; `created_at` only records when a set was logged (and breaks ties), so never change it to reorder. `getSets` sorts by date then position, and `daySets` and `lastSet` rely on that. New sets go after the day's highest position. The ↑/↓ buttons on the Workout page call `reorderSets`, which renumbers the day from 1. Positions can have gaps, and an imported day may not start at 1. An exercise's place in the day is that of its first set. `getSets` reads in pages because Supabase limits rows per request.
@@ -126,4 +132,4 @@ The client never sends `user_id` or filters by it: the defaults fill it in and R
 
 ## Ideas for later
 
-Not started; don't build these unless asked: progress charts, personal records, putting it online, a nicer muscle diagram, social features.
+Not started; don't build these unless asked: progress charts, personal records, a nicer muscle diagram, social features.

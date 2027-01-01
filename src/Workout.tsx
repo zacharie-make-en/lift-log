@@ -42,6 +42,10 @@ export default function Workout({ date, exercises, daySets, lastSet, unit, busy,
     onRemove(rows.map((s) => s.id))
   }
 
+  function removeSet(set: WorkoutSet) {
+    if (!set.done || window.confirm('Delete this completed set?')) onRemove([set.id])
+  }
+
   return (
     <div key={date}>
       {ids.length === 0 && <p className="card muted">Nothing here yet. Add an exercise below, or use a template.</p>}
@@ -53,7 +57,7 @@ export default function Workout({ date, exercises, daySets, lastSet, unit, busy,
         return (
           <section key={id} className="card">
             <h3>
-              {name}
+              <span className="title">{name}</span>
               <span className="muted count">{rows.filter((s) => s.done).length} of {rows.length} sets done</span>
               <MoveButtons label={name} first={g === 0} last={g === ids.length - 1} busy={busy}
                 onMove={(by) => moveExercise(g, by)} />
@@ -67,7 +71,7 @@ export default function Workout({ date, exercises, daySets, lastSet, unit, busy,
                 {rows.map((s, i) => (
                   <SetRow key={`${s.id}-${unit}`} number={i + 1} set={s} unit={unit}
                     last={i === rows.length - 1} busy={busy}
-                    onMove={(by) => moveSet(g, i, by)} onUpdate={onUpdate} onRemove={(id) => onRemove([id])} />
+                    onMove={(by) => moveSet(g, i, by)} onUpdate={onUpdate} onRemove={() => removeSet(s)} />
                 ))}
               </tbody>
             </table>
@@ -91,7 +95,7 @@ type RowProps = {
   busy: boolean
   onMove: (by: -1 | 1) => void
   onUpdate: (set: WorkoutSet) => void
-  onRemove: (id: string) => void
+  onRemove: () => void
 }
 
 function SetRow({ number, set, unit, last, busy, onMove, onUpdate, onRemove }: RowProps) {
@@ -122,14 +126,14 @@ function SetRow({ number, set, unit, last, busy, onMove, onUpdate, onRemove }: R
   return (
     <tr className={set.done ? 'done' : ''}>
       <td>{number}</td>
-      <td><input type="number" min="0" step="any" aria-label="Weight" value={weight}
+      <td><input type="number" min="0" step="any" inputMode="decimal" aria-label="Weight" value={weight}
         onChange={(e) => setWeight(e.target.value)} onBlur={saveEdits} /></td>
-      <td><input type="number" min="1" aria-label="Reps" value={reps}
+      <td><input type="number" min="1" inputMode="numeric" aria-label="Reps" value={reps}
         onChange={(e) => setReps(e.target.value)} onBlur={saveEdits} /></td>
       <td><button className={set.done ? 'tick primary' : 'tick'} aria-label="Done" aria-pressed={set.done}
         onClick={() => onUpdate({ ...current(), done: !set.done })}>✓</button></td>
       <td className="tools"><MoveButtons label={`set ${number}`} first={number === 1} last={last} busy={busy} onMove={onMove} />
-        <button className="icon danger" aria-label="Remove set" onClick={() => onRemove(set.id)}>✕</button></td>
+        <button className="icon danger" aria-label="Remove set" onClick={onRemove}>✕</button></td>
     </tr>
   )
 }

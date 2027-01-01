@@ -21,6 +21,8 @@ main:not(.wide) { max-width: 760px; }
 .toolbar { margin-top: 0; align-items: center; }
 .toolbar > .row { margin: 0 0 0 auto; }
 .toolbar > .card { flex: 1 0 100%; margin: 8px 0 0; }
+.phone-only { display: none; }
+.phone-only + .row { margin-top: 0; }
 .login { max-width: 360px; margin: 12vh auto 0; }
 .login form { flex-direction: column; align-items: stretch; }
 h1 { font-size: 24px; margin: 0 0 16px; }
@@ -85,9 +87,12 @@ tr.done { background: var(--done-row); }
 .sets th:first-child, .sets td:first-child { width: 32px; }
 .tick { min-width: 52px; font-size: 18px; }
 .count { font-size: 14px; font-weight: 400; margin-left: 8px; }
-/* Ordering and removing stay faint until you point at the row or tab into it */
-.tools { text-align: right; white-space: nowrap; opacity: 0.25; }
-tr:hover .tools, .tools:focus-within { opacity: 1; }
+/* With a mouse, ordering and removing stay faint until you point at the row or tab into it */
+.tools { text-align: right; white-space: nowrap; }
+@media (hover: hover) {
+  .tools { opacity: 0.25; }
+  tr:hover .tools, .tools:focus-within { opacity: 1; }
+}
 .move { white-space: nowrap; }
 h3 .move { margin-left: auto; }
 
@@ -97,3 +102,66 @@ h3 .move { margin-left: auto; }
 .body, .muscle { fill: var(--figure); }
 .muscle { stroke: var(--surface); stroke-width: 2; }
 .muscle.hit { fill: var(--highlight); }
+
+/* Phones */
+@media (max-width: 600px) {
+  .top > div, main { padding-left: 10px; padding-right: 10px; }
+  .top { padding-top: env(safe-area-inset-top); }
+  .top > div { height: 52px; justify-content: space-between; }
+  main { padding-top: 12px; padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  /* The menu becomes a bar along the bottom, clear of the iPhone's home line */
+  .top nav {
+    position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; gap: 0; margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface); border-top: 1px solid var(--border);
+  }
+  .top nav a { flex: 1; padding: 16px 0; text-align: center; font-size: 15px; line-height: 1.2; }
+
+  /* 44px is the smallest size that is easy to tap */
+  button, input, select { min-height: 44px; }
+  button.icon { min-height: 44px; min-width: 40px; }
+  .phone-only { display: block; width: 100%; margin-bottom: 12px; }
+  .closed { display: none; }
+  .card { padding: 14px 12px; margin: 12px 0; }
+  form { flex-wrap: wrap; }
+  form label { flex: 1 1 100%; }
+
+  .toolbar > input { flex: 1; min-width: 0; }
+  .toolbar > .row { width: 100%; }
+  .toolbar > .row > * { flex: 1 1 auto; }
+  .toolbar > .row > select, .search { flex: 1 1 100%; }
+  .search + select { flex: 1; }
+  .picker ul { max-height: 45vh; }
+
+  /* The set count goes under the exercise's name */
+  h3 { flex-wrap: wrap; gap: 0; }
+  h3 .title { flex: 1; }
+  h3 .count { order: 1; flex: 1 0 100%; margin: 0; }
+
+  /* Fixed columns, so weight and reps share whatever width is left */
+  .sets { table-layout: fixed; }
+  .sets th, .sets td { padding: 4px 3px; }
+  .sets th { font-size: 12px; white-space: nowrap; }
+  .sets th:first-child, .sets td:first-child { width: 20px; }
+  .sets th:nth-child(4) { width: 52px; }
+  .sets th:last-child { width: 102px; }
+  .sets input { width: 100%; padding: 6px 8px; }
+  .sets .icon { min-width: 32px; padding: 0; }
+  .tick { min-width: 50px; padding: 6px; }
+
+  /* Muscles and set details go on their own line under the name */
+  .list > li { flex-wrap: wrap; }
+  .list > li > :first-child { flex: 1; }
+  .list .tags, .list .detail { order: 1; flex: 1 0 100%; text-align: left; justify-content: flex-start; }
+  .figures svg { max-height: 340px; }
+}
+
+/* The narrowest phones drop the set number, so weights like 102.5 still fit */
+@media (max-width: 359px) {
+  .sets th:first-child, .sets td:first-child { display: none; }
+  .sets th:nth-child(4) { width: 42px; }
+  .sets th:last-child { width: 90px; }
+  .sets input { padding: 6px 4px; }
+  .sets .icon { min-width: 28px; }
+  .tick { min-width: 42px; }
+}

@@ -1,0 +1,6 @@
+// Cloudflare hosting: serves the files that "npm run build" puts in dist
+{
+  "name": "lift-log", // must match the project's name on Cloudflare
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}

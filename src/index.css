@@ -19,4 +19,5 @@
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
-body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; background: var(--background); color: var(--text); }
+/* The insets keep content clear of a phone's notch when it is held sideways */
+body { margin: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); font-family: system-ui, sans-serif; line-height: 1.5; background: var(--background); color: var(--text); }
